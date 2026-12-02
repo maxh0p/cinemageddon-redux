@@ -135,6 +135,15 @@ Syntax check before reloading: `node --check cg-redux.user.js`.
 
 ## Changelog
 
+### 1.0.7
+
+- Browse and My Uploads cards show format tags on long titles, which the
+  site cuts short in the link text
+- BBCode preview matches the posted result: `[hr]`, `[hide]`, `[pre]`, quote
+  headers, spoilers, lists and text sizes render as the site renders them
+- BB codes page test result keeps your own `[hr]` and no longer stops at the
+  first list item
+
 ### 1.0.6
 
 - BB codes page shows the test box and "Test this code!" button again, with the
