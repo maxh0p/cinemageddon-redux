@@ -2,7 +2,7 @@
 // @name         Cinemageddon Redux
 // @namespace    cg-redux
 // @description  Modern frontend rework for cinemageddon.net, rendered from the legacy server HTML
-// @version      1.0.6
+// @version      1.0.7
 // @author       maxh0p
 // @license      MIT
 // @icon         https://cinemageddon.net/favicon.ico
@@ -27,7 +27,7 @@
     return;
   }
 
-  const VERSION = '1.0.6';
+  const VERSION = '1.0.7';
   const SCRIPT_URL = 'https://raw.githubusercontent.com/maxh0p/cinemageddon-redux/main/cg-redux.user.js';
 
   // Pages we take over. Anything not listed renders as the legacy site.
@@ -291,7 +291,7 @@
     const dateParts = lines(c[3]);
     const sizeParts = lines(c[4]);
 
-    const raw = txt(detailsLink);
+    const raw = (detailsLink.getAttribute('title') || '').trim() || txt(detailsLink);
     const tagMatch = raw.match(/^(.*?)\s*(\[.+)$/);
     const tags = tagMatch
       ? (tagMatch[2].match(/\[([^\]]+)\]/g) || []).map((t) => t.slice(1, -1))
@@ -4833,13 +4833,15 @@
   }
 
   function tagTestOutput(form, firstTagTable) {
+    const heading = firstTagTable.previousElementSibling;
+    const range = form.ownerDocument.createRange();
+    range.setStartAfter(form);
+    range.setEndBefore(heading?.tagName === 'P' ? heading : firstTagTable);
     const output = el('div', {});
-    for (let node = form.nextSibling; node && !node.contains(firstTagTable); node = node.nextSibling) {
-      output.append(node.cloneNode(true));
-    }
-    const firstTagHeading = [...output.children].at(-1);
-    if (firstTagHeading?.tagName === 'P') firstTagHeading.remove();
-    output.querySelectorAll(':scope > hr, :scope > p:empty').forEach((n) => n.remove());
+    output.append(range.cloneContents());
+    output.querySelectorAll('p:empty').forEach((n) => n.remove());
+    const rules = output.querySelectorAll('hr');
+    if (rules.length >= 2) [rules[0], rules[rules.length - 1]].forEach((n) => n.remove());
     return txt(output) || output.querySelector('img, iframe, video, embed, object') ? output : null;
   }
 
@@ -5867,50 +5869,51 @@
 
   /* --- BBCode → HTML, for the preview panel --- */
 
-  const BB_SIZES = { 1: '0.7em', 2: '0.85em', 3: '1em', 4: '1.2em', 5: '1.5em', 6: '2em', 7: '2.5em' };
   const escapeHtml = (s) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const safeUrl = (u) => (/^(https?:|\/|\.{0,2}\/)/i.test(u) ? u : '#');
+  const bbImg = (u) => `<img border="0" src="${safeUrl(u)}" referrerpolicy="no-referrer">`;
+  const bbThumb = (w, u) => `<img width="${w}" src="${safeUrl(u)}" referrerpolicy="no-referrer">`;
+  let bbHideSeq = 0;
 
-  // Applied repeatedly until the text stops changing, which is how nesting
-  // ([quote] inside [quote], [b] inside [url]) resolves — each pass eats the
-  // innermost pair.
   const BB_RULES = [
-    [/\[b\]([\s\S]*?)\[\/b\]/gi, '<strong>$1</strong>'],
-    [/\[i\]([\s\S]*?)\[\/i\]/gi, '<em>$1</em>'],
+    [/\[b\]([\s\S]*?)\[\/b\]/gi, '<b>$1</b>'],
+    [/\[i\]([\s\S]*?)\[\/i\]/gi, '<i>$1</i>'],
     [/\[u\]([\s\S]*?)\[\/u\]/gi, '<u>$1</u>'],
     [/\[s\]([\s\S]*?)\[\/s\]/gi, '<s>$1</s>'],
-    [/\[center\]([\s\S]*?)\[\/center\]/gi, '<div style="text-align:center">$1</div>'],
-    [/\[pre\]([\s\S]*?)\[\/pre\]/gi, '<pre>$1</pre>'],
-    [/\[spoiler\]([\s\S]*?)\[\/spoiler\]/gi, '<span class="cgx-pv-spoiler">$1</span>'],
-    [/\[color=([#\w]+)\]([\s\S]*?)\[\/color\]/gi, '<span style="color:$1">$2</span>'],
-    [/\[size=([1-7])\]([\s\S]*?)\[\/size\]/gi, (m, n, body) => `<span style="font-size:${BB_SIZES[n]}">${body}</span>`],
-    // safeUrl: the text being previewed can be someone else's quoted post, so
-    // javascript:/data: URLs are dropped rather than rendered into an anchor.
-    [/\[url=([^\]\s]+)\]([\s\S]*?)\[\/url\]/gi, (m, u, body) => `<a href="${safeUrl(u)}">${body}</a>`],
+    [/\[center\]([\s\S]*?)\[\/center\]/gi, '<div align="center">$1</div>'],
+    [/\[spoiler\]([\s\S]*?)\[\/spoiler\]/gi, '<div><strong>Spoiler:</strong></div> <div class="spoiler">$1</div>'],
+    [
+      /\[hide\]([\s\S]*?)\[\/hide\]/gi,
+      (m, body) => {
+        const id = 'pv' + ++bbHideSeq;
+        return `<a class="sublink" href="javascript: klappe_news('${id}')">[Hide/Show]</a><div id="k${id}" style="display:none">${body}</div>`;
+      },
+    ],
+    [/\[color=([#\w]+)\]([\s\S]*?)\[\/color\]/gi, '<font color="$1">$2</font>'],
+    [/\[size=([1-7])\]([\s\S]*?)\[\/size\]/gi, '<font size="$1">$2</font>'],
+    [/\[font=([\w ,-]+)\]([\s\S]*?)\[\/font\]/gi, '<font face="$1">$2</font>'],
+    [/\[url=([^\]\s]+)\]([\s\S]*?)\[\/url\]/gi, (m, u, body) => `<a rel="noreferrer" href="${safeUrl(u)}">${body}</a>`],
     [/\[url\]([^[\]\s]+)\[\/url\]/gi, (m, u) => `<a href="${safeUrl(u)}">${u}</a>`],
-    [/\[img\]([^[\]\s]+)\[\/img\]/gi, (m, u) => `<img src="${safeUrl(u)}">`],
-    [/\[thumb=(\d+)\]([^[\]\s]+)\[\/thumb\]/gi, (m, w, u) => `<img src="${safeUrl(u)}" style="max-width:${w}px">`],
-    [/\[quote=([^\]]+)\]([\s\S]*?)\[\/quote\]/gi, '<p class="sub">$1 wrote:</p><div class="quote">$2</div>'],
-    [/\[quote\]([\s\S]*?)\[\/quote\]/gi, '<div class="quote">$1</div>'],
+    [/\[img\]([^[\]\s]+)\[\/img\]/gi, (m, u) => bbImg(u)],
+    [/\[img=([^[\]\s]+)\]/gi, (m, u) => bbImg(u)],
+    [/\[thumb=(\d+)\]([^[\]\s]+)\[\/thumb\]/gi, (m, w, u) => bbThumb(w, u)],
+    [/\[thumb=([^[\]\s]+)\]/gi, (m, u) => bbThumb(100, u)],
+    [/\[quote=([^\]]+)\]([\s\S]*?)\[\/quote\]/gi, '<p class="sub"><b>$1 wrote:</b></p><div class="quote">$2</div><br>'],
+    [/\[quote\]([\s\S]*?)\[\/quote\]/gi, '<p class="sub"><b>Quote:</b></p><div class="quote">$1</div><br>'],
   ];
 
+  const bbPre = (body) => `<tt><nobr>${body.replace(/ {2}/g, '&nbsp; ').replace(/\n/g, '<br>')}</nobr></tt>`;
+
   function bbToHtml(text, smilies) {
-    // Escape first: from here on nothing in the source can introduce markup,
-    // so the substitutions below only ever emit tags we wrote ourselves.
-    let s = escapeHtml(text);
+    let s = escapeHtml(text).replace(/\[pre\]([\s\S]*?)\[\/pre\]/gi, (m, body) => bbPre(body));
     for (let pass = 0; pass < 8; pass++) {
       const before = s;
       for (const [re, to] of BB_RULES) s = s.replace(re, to);
       if (s === before) break;
     }
-    // Runs of [*] lines become one list.
-    s = s.replace(/(?:^|\n)((?:\[\*\][^\n]*\n?)+)/g, (m, block) => {
-      const items = block.trim().split(/\n/).map((l) => `<li>${l.replace(/^\[\*\]\s?/, '')}</li>`);
-      return `<ul>${items.join('')}</ul>`;
-    });
-    // Longest code first, so ":cool:" isn't eaten by a ":c" style code.
+    s = s.replace(/\[hr\]/gi, '<hr>').replace(/\[\*\]/g, '<li>');
     for (const sm of [...(smilies || [])].sort((a, b) => b.code.length - a.code.length)) {
       s = s.replace(new RegExp(escapeRe(escapeHtml(sm.code)), 'g'), `<img src="${sm.src}" alt="${escapeHtml(sm.alt)}">`);
     }
@@ -6056,6 +6059,7 @@
     let timer = null;
     const draw = () => {
       body.innerHTML = ta.value.trim() ? bbToHtml(ta.value, smilies) : '';
+      armSpoilers(body);
       if (!ta.value.trim()) body.append(el('span', { class: 'cgx-hint' }, 'Nothing to preview yet.'));
     };
     panel.addEventListener('toggle', () => {
@@ -7823,13 +7827,8 @@
       .cgx-preview > summary::-webkit-details-marker { display: none; }
       .cgx-preview > summary::before { content: '▸ '; color: var(--accent); }
       .cgx-preview[open] > summary::before { content: '▾ '; }
-      .cgx-preview-body { padding: 2px 14px 12px; line-height: 1.6; min-height: 20px; }
+      .cgx-preview-body { padding: 2px 14px 12px; min-height: 20px; }
       .cgx-preview-body img { max-width: 100%; height: auto; border-radius: 6px; }
-      .cgx-preview-body ul { margin: 6px 0; padding-left: 22px; }
-      .cgx-preview-body pre { background: var(--panel); border-radius: 6px; padding: 8px 10px; overflow-x: auto; }
-      /* matches legacy's hover-to-reveal spoiler behaviour */
-      .cgx-pv-spoiler { background: var(--faint); color: transparent; border-radius: 3px; }
-      .cgx-pv-spoiler:hover { background: none; color: inherit; }
 
       /* smilies.php */
       .cgx-smilie-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; }
