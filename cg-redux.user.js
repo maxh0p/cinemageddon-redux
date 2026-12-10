@@ -855,11 +855,13 @@
     const user = parseUserBar(doc);
     rememberHelpLinks(doc);
     const navOpen = store.get('sidebarOpen', true);
-    const navToggle = (cls) =>
+    const topbar = el(
+      'header',
+      { class: 'cgx-topbar' },
       el(
         'button',
         {
-          class: 'cgx-btn icon ghost cgx-nav-toggle ' + cls,
+          class: 'cgx-btn icon ghost cgx-nav-toggle',
           type: 'button',
           title: 'Toggle sidebar',
           onclick: () => {
@@ -868,11 +870,7 @@
           },
         },
         iconMark('collapse')
-      );
-    const topbar = el(
-      'header',
-      { class: 'cgx-topbar' },
-      navToggle('in-bar'),
+      ),
       el('a', { class: 'cgx-brand', href: '/' }, radMark(), 'CINEMA', el('span', {}, 'GEDDON')),
       el(
         'div',
@@ -942,8 +940,7 @@
     const root = el(
       'div',
       { id: 'cg-redux-root', 'data-cgx-version': VERSION, class: navOpen ? null : 'nav-closed' },
-      el('div', { class: 'cgx-body' }, buildSidebar(doc), el('div', { class: 'cgx-column' }, topbar, el('main', { class: 'cgx-main' }, pageContent)), accountPanel(user)),
-      navToggle('floating')
+      el('div', { class: 'cgx-body' }, buildSidebar(doc), el('div', { class: 'cgx-column' }, topbar, el('main', { class: 'cgx-main' }, pageContent)), accountPanel(user))
     );
 
     if (theme.decor) root.append(spookyLayer());
@@ -7534,7 +7531,9 @@
       }
       .cgx-nav-toggle .cgx-icon { transition: transform 0.22s ease; }
       #cg-redux-root.nav-closed .cgx-nav-toggle .cgx-icon { transform: rotate(180deg); }
-      #cg-redux-root.nav-closed .cgx-sidebar { margin-left: calc(var(--side-w) * -1); opacity: 0; pointer-events: none; }
+      @media (max-width: 1649.98px) {
+        #cg-redux-root.nav-closed .cgx-sidebar { margin-left: calc(var(--side-w) * -1); opacity: 0; pointer-events: none; }
+      }
       .cgx-fold {
         display: grid; grid-template-rows: 1fr; grid-template-columns: minmax(0, 1fr);
         transition: grid-template-rows 0.22s ease, opacity 0.22s ease, visibility 0.22s;
@@ -7555,21 +7554,11 @@
         font-family: inherit; font-size: var(--fs-s); font-weight: 700; line-height: 1.5; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted);
       }
       .cgx-side-toggle:hover { color: var(--text); }
-      .cgx-account, .cgx-nav-toggle.floating { display: none; }
+      .cgx-account { display: none; }
       @media (min-width: 1650px) {
         .cgx-topbar { display: none; }
-        #cg-redux-root .cgx-main { padding-top: 0; }
-        .cgx-column { padding-right: 0; padding-left: 0; transition: padding-left 0.22s ease; }
-        #cg-redux-root.nav-closed .cgx-column {
-          padding-left: clamp(0px, 100% - var(--side-space) - var(--content-w) - var(--float) * 2, var(--side-space));
-        }
-        .cgx-side-title { position: sticky; top: -14px; z-index: 1; margin-top: -14px; padding-top: 14px; background: var(--panel); }
-        .cgx-nav-toggle.floating {
-          display: inline-flex; position: fixed; z-index: 11; top: calc(var(--float) + 13px);
-          left: calc(var(--side-space) - 16px); transform: translateX(-100%); background: var(--panel);
-          transition: left 0.22s ease, transform 0.22s ease;
-        }
-        #cg-redux-root.nav-closed .cgx-nav-toggle.floating { left: var(--float); transform: none; }
+        #cg-redux-root .cgx-main { max-width: none; padding-top: 0; }
+        .cgx-column { padding-right: 0; }
         .cgx-account {
           display: block; flex: none; box-sizing: border-box; width: var(--side-w);
           position: sticky; top: var(--float); max-height: calc(100vh / 1.1 - var(--float) * 2); overflow-y: auto;
