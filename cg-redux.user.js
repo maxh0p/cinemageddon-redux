@@ -811,17 +811,55 @@
     topbar.addEventListener('focusin', show);
   }
 
+  function accountPanel(user) {
+    const row = (label, value, { href, tone = '' } = {}) =>
+      value
+        ? el(href ? 'a' : 'div', { class: 'cgx-acct-row', href: href || null }, el('span', {}, label), el('span', { class: 'val ' + tone }, value))
+        : null;
+    const unread = Number(user?.pmNew) > 0;
+    return el(
+      'aside',
+      { class: 'cgx-account', 'aria-label': 'Account' },
+      el('a', { class: 'cgx-brand', href: '/' }, radMark(), 'CINEMA', el('span', {}, 'GEDDON')),
+      user
+        ? [
+            el(
+              'a',
+              { class: 'cgx-acct-user', href: user.profile, title: user.donor || null },
+              el('span', { class: 'cgx-user-name' }, user.name + (user.donor ? ' ♥' : '')),
+              user.klass ? el('span', { class: 'cgx-user-class' }, user.klass) : null
+            ),
+            el(
+              'div',
+              { class: 'cgx-acct-group' },
+              row('Ratio', user.ratio, { tone: parseFloat(user.ratio) >= 1 ? 'good' : 'bad' }),
+              row('Uploaded', user.up),
+              row('Downloaded', user.down),
+              row('Seeding', user.seeding),
+              row('Leeching', user.leeching),
+              row('Credits', user.credits, { href: user.creditsHref }),
+              row('Messages', unread ? `${user.pmNew} new` : user.pm, { href: user.pmHref || '/message.php', tone: unread ? 'unread' : '' })
+            ),
+          ]
+        : null,
+      el(
+        'div',
+        { class: 'cgx-acct-foot' },
+        el('button', { class: 'cgx-acct-settings', type: 'button', onclick: openSettings }, iconMark('gear'), 'Settings'),
+        user ? el('a', { class: 'cgx-logout', href: user.logoutHref }, 'logout') : null
+      )
+    );
+  }
+
   function renderShell(doc, pageContent) {
     const user = parseUserBar(doc);
     rememberHelpLinks(doc);
     const navOpen = store.get('sidebarOpen', true);
-    const topbar = el(
-      'header',
-      { class: 'cgx-topbar' },
+    const navToggle = (cls) =>
       el(
         'button',
         {
-          class: 'cgx-btn icon ghost cgx-nav-toggle',
+          class: 'cgx-btn icon ghost cgx-nav-toggle ' + cls,
           type: 'button',
           title: 'Toggle sidebar',
           onclick: () => {
@@ -830,7 +868,11 @@
           },
         },
         iconMark('collapse')
-      ),
+      );
+    const topbar = el(
+      'header',
+      { class: 'cgx-topbar' },
+      navToggle('in-bar'),
       el('a', { class: 'cgx-brand', href: '/' }, radMark(), 'CINEMA', el('span', {}, 'GEDDON')),
       el(
         'div',
@@ -900,7 +942,8 @@
     const root = el(
       'div',
       { id: 'cg-redux-root', 'data-cgx-version': VERSION, class: navOpen ? null : 'nav-closed' },
-      el('div', { class: 'cgx-body' }, buildSidebar(doc), el('div', { class: 'cgx-column' }, topbar, el('main', { class: 'cgx-main' }, pageContent)))
+      el('div', { class: 'cgx-body' }, buildSidebar(doc), el('div', { class: 'cgx-column' }, topbar, el('main', { class: 'cgx-main' }, pageContent)), accountPanel(user)),
+      navToggle('floating')
     );
 
     if (theme.decor) root.append(spookyLayer());
@@ -7512,6 +7555,45 @@
         font-family: inherit; font-size: var(--fs-s); font-weight: 700; line-height: 1.5; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted);
       }
       .cgx-side-toggle:hover { color: var(--text); }
+      .cgx-account, .cgx-nav-toggle.floating { display: none; }
+      @media (min-width: 1650px) {
+        .cgx-topbar { display: none; }
+        #cg-redux-root .cgx-main { padding-top: 0; }
+        .cgx-column { padding-right: 0; padding-left: 0; transition: padding-left 0.22s ease; }
+        #cg-redux-root.nav-closed .cgx-column {
+          padding-left: clamp(0px, 100% - var(--side-space) - var(--content-w) - var(--float) * 2, var(--side-space));
+        }
+        .cgx-side-title { position: sticky; top: -14px; z-index: 1; margin-top: -14px; padding-top: 14px; background: var(--panel); }
+        .cgx-nav-toggle.floating {
+          display: inline-flex; position: fixed; z-index: 11; top: calc(var(--float) + 13px);
+          left: calc(var(--side-space) - 16px); transform: translateX(-100%); background: var(--panel);
+          transition: left 0.22s ease, transform 0.22s ease;
+        }
+        #cg-redux-root.nav-closed .cgx-nav-toggle.floating { left: var(--float); transform: none; }
+        .cgx-account {
+          display: block; flex: none; box-sizing: border-box; width: var(--side-w);
+          position: sticky; top: var(--float); max-height: calc(100vh / 1.1 - var(--float) * 2); overflow-y: auto;
+          margin: 0 var(--float) var(--float) 0; padding: 14px 16px 20px; scrollbar-width: thin;
+          background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); box-shadow: var(--shadow);
+        }
+      }
+      .cgx-account .cgx-brand { line-height: 30px; font-size: var(--fs-l); letter-spacing: 0.5px; }
+      .cgx-acct-user { display: flex; flex-direction: column; margin-top: 14px; padding: 14px 0; border-top: 1px solid var(--accent); font-size: var(--fs-m); }
+      .cgx-acct-group { padding: 7px 0; border-top: 1px solid var(--accent); }
+      .cgx-acct-row {
+        display: flex; justify-content: space-between; gap: 10px; padding: 6px 0;
+        border-bottom: 1px solid var(--line); color: var(--muted); font-size: var(--fs-m);
+      }
+      .cgx-acct-row:last-child { border-bottom: 0; }
+      #cg-redux-root a.cgx-acct-row { color: var(--muted); font-weight: 400; }
+      #cg-redux-root a.cgx-acct-row:hover, #cg-redux-root a.cgx-acct-row:hover .val { color: var(--accent); }
+      .cgx-acct-row .val { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+      .cgx-acct-row .val.good { color: var(--green); }
+      .cgx-acct-row .val.bad { color: var(--red); }
+      .cgx-acct-row .val.unread { color: var(--accent); }
+      .cgx-acct-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 14px; border-top: 1px solid var(--accent); }
+      .cgx-acct-settings { display: inline-flex; align-items: center; gap: 7px; padding: 0; background: none; border: 0; cursor: pointer; font: inherit; color: var(--muted); }
+      .cgx-acct-settings:hover { color: var(--accent); }
       .cgx-side-link { display: block; padding: 3px 10px; border-radius: var(--radius); color: var(--muted) !important; font-size: var(--fs-m); }
       .cgx-side-link:hover { color: var(--text) !important; background: var(--panel-2); }
       .cgx-side-link.active { color: var(--accent) !important; background: var(--panel-2); font-weight: 600; }
