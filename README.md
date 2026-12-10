@@ -8,6 +8,10 @@ each page client-side, with no server access, no API, nothing to install beyond 
 
 ![Torrent details](screenshots/details.jpg)
 
+![Homepage with news and poll](screenshots/home.jpg)
+
+![Settings window](screenshots/settings.jpg)
+
 ## Features
 
 - Two colour schemes, **Warm** (brown dark) and **Cold** (neutral graphite), switchable in the settings window
