@@ -16,7 +16,7 @@ each page client-side — no server access, no API, nothing to install beyond th
 - Sticky top bar (ratio, buffer, credits, PMs) and a scrollable sidebar that keeps the current page in view
 - Browse as rich cards: covers, tags, seeder/leecher/snatch counts, featured shelf, sort chips,
   and optional IMDB titles under each card title ⚙
-- Torrent details hero card with poster zoom, director/cast (fetched from IMDB), a one-click **IMDB** button plus **Letterboxd / Stremio / DMM** buttons ⚙, and an inline comment box
+- Torrent details hero card with poster zoom, director/cast (fetched from IMDB), a one-click **IMDB** button plus **Letterboxd / YouTube / Stremio / DMM** buttons ⚙, and an inline comment box
 - Forums, PMs, and comments restyled with proper post cards, quote/edit buttons, and BBCode rendering (including working `[hide]` spoilers)
 - Every post box gets the same editor: BBCode toolbar, smilie picker, this site's own BBCodes (read live from `tags.php`), and an expandable live preview
 - Collapsible panels remember whether you left them open
