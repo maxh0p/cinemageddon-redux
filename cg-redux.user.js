@@ -2,7 +2,7 @@
 // @name         Cinemageddon Redux
 // @namespace    cg-redux
 // @description  Modern frontend rework for cinemageddon.net, rendered from the legacy server HTML
-// @version      1.0.7
+// @version      1.1.0
 // @author       maxh0p
 // @license      MIT
 // @icon         https://cinemageddon.net/favicon.ico
@@ -27,7 +27,7 @@
     return;
   }
 
-  const VERSION = '1.0.7';
+  const VERSION = '1.1.0';
   const SCRIPT_URL = 'https://raw.githubusercontent.com/maxh0p/cinemageddon-redux/main/cg-redux.user.js';
 
   // Pages we take over. Anything not listed renders as the legacy site.
@@ -118,7 +118,7 @@
       shadowLg: '0 18px 44px rgba(0, 0, 0, 0.6)',
       sbThumb: '#4a443a', sbTrack: '#1f1d19',
       // sepia+saturate warm the neutral-grey tile to match the brown theme
-      tile: 'brightness(0.45) sepia(0.6) saturate(1.15)',
+      tile: 'contrast(1.22) brightness(0.63) sepia(0.6) saturate(1.15)',
     },
     cold: {
       label: 'Cold',
@@ -134,7 +134,7 @@
       shadow: '0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 22px rgba(0, 0, 0, 0.25)',
       shadowLg: '0 18px 44px rgba(0, 0, 0, 0.62)',
       sbThumb: '#3a3e48', sbTrack: '#131418',
-      tile: 'brightness(0.4) saturate(0.6)',
+      tile: 'contrast(1.15) brightness(0.5) saturate(0.6)',
     },
     halloween: {
       label: 'Halloween',
@@ -152,13 +152,13 @@
       shadow: '0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 22px rgba(0, 0, 0, 0.28)',
       shadowLg: '0 18px 44px rgba(0, 0, 0, 0.65)',
       sbThumb: '#4a3850', sbTrack: '#171019',
-      tile: 'brightness(0.35) sepia(0.5) hue-rotate(230deg) saturate(1.4)',
+      tile: 'contrast(1.15) brightness(0.45) sepia(0.5) hue-rotate(230deg) saturate(1.4)',
     },
   };
   const inSeason = (t) => t.season == null || new Date().getMonth() === t.season;
   const DEFAULT_THEME = 'warm';
 
-  // Read straight from localStorage rather than store.get() — this runs at
+  // Read straight from localStorage rather than store.get() - this runs at
   // document-start, before store is initialised.
   function themeName() {
     try {
@@ -188,7 +188,7 @@
 
   function main() {
     // Logged out, any routed URL can come back as the login page or the
-    // public welcome page — detect both by shape and render accordingly.
+    // public welcome page - detect both by shape and render accordingly.
     // (The login form specifically posts to takelogin.php; matching on any
     // password form would misfire on signup/profile pages.)
     const loggedOut = !document.querySelector('a[href*="logout"]');
@@ -491,10 +491,39 @@
         sections.push(current);
       } else if (current) {
         const label = txt(node);
-        if (label) current.links.push({ label, href: node.href });
+        if (label) current.links.push({ label: label.replace(/^COCKS Subscriptions/i, 'COCKS Subs'), href: node.href });
       }
     }
     return { sections: sections.filter((s) => s.links.length), form: holder.querySelector('form') };
+  }
+
+  function armFold(section, button, startClosed, onToggle) {
+    const apply = (closed) => {
+      section.classList.toggle('closed', closed);
+      button.setAttribute('aria-expanded', String(!closed));
+    };
+    button.addEventListener('click', () => {
+      const closed = !section.classList.contains('closed');
+      apply(closed);
+      onToggle(closed);
+    });
+    apply(startClosed);
+    return section;
+  }
+
+  function sideSection(title, ...content) {
+    const closedSections = () => store.get('sidebarClosed', []);
+    const button = el('button', { class: 'cgx-side-toggle', type: 'button' }, title);
+    const section = el(
+      'div',
+      { class: 'cgx-side-section' },
+      el('h3', {}, button),
+      el('div', { class: 'cgx-fold' }, el('div', { class: 'cgx-side-items' }, ...content))
+    );
+    return armFold(section, button, closedSections().includes(title), (closed) => {
+      const others = closedSections().filter((name) => name !== title);
+      store.set('sidebarClosed', closed ? [...others, title] : others);
+    });
   }
 
   function buildSidebar(doc) {
@@ -516,17 +545,15 @@
         form.submit();
       };
       input.addEventListener('keydown', (e) => e.key === 'Enter' && go());
-      searchBlock = el(
-        'div',
-        { class: 'cgx-side-section' },
-        el('h3', {}, 'Search'),
+      searchBlock = sideSection(
+        'Search',
         input,
         select,
         el('button', { class: 'cgx-btn primary', type: 'button', onclick: go }, 'Search')
       );
     }
 
-    // Several sidebar links can share a path — Browse is /browse.php and My
+    // Several sidebar links can share a path - Browse is /browse.php and My
     // Uploads is /browse.php?owner=<id>. Score every link and highlight only
     // the best match, so the specific link wins instead of the bare one.
     //   3 = same path, same query   2 = same path, link's params are a subset
@@ -558,12 +585,11 @@
     const aside = el(
       'aside',
       { class: 'cgx-sidebar' },
+      el('h2', { class: 'cgx-side-title' }, radMark(), 'Menu'),
       searchBlock,
       sections.map((s, si) =>
-        el(
-          'div',
-          { class: 'cgx-side-section' },
-          el('h3', {}, s.title),
+        sideSection(
+          s.title,
           s.links.map((l, li) =>
             el('a', { class: 'cgx-side-link' + (best && scored[si][li] === best ? ' active' : ''), href: l.href }, l.label)
           )
@@ -572,11 +598,11 @@
     );
 
     // The sidebar is its own scroll container, so a link far down the list can
-    // land out of sight. Nudge it into view by setting scrollTop directly —
+    // land out of sight. Nudge it into view by setting scrollTop directly -
     // scrollIntoView() would drag the whole window along with it.
     requestAnimationFrame(() => {
       const active = aside.querySelector('.cgx-side-link.active');
-      if (!active) return;
+      if (!active || active.closest('.cgx-side-section.closed')) return;
       const pad = 24;
       const top = active.offsetTop - aside.clientHeight / 2 + active.offsetHeight / 2;
       if (active.offsetTop < aside.scrollTop + pad || active.offsetTop + active.offsetHeight > aside.scrollTop + aside.clientHeight - pad) {
@@ -600,7 +626,7 @@
     return wrap;
   }
 
-  // Envelope for the PM chip — the ✉ glyph it replaces rendered tiny and
+  // Envelope for the PM chip - the ✉ glyph it replaces rendered tiny and
   // inconsistently (it's emoji-presentation on some platforms, text on others).
   function mailMark(unread) {
     const wrap = el('span', { class: 'cgx-mail' + (unread ? ' unread' : '') });
@@ -615,7 +641,7 @@
 
   function iconMark(name) {
     const paths = {
-      menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+      collapse: '<path d="M11 17l-5-5 5-5"/><path d="M18 17l-5-5 5-5"/>',
       download: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
       star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>',
       search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
@@ -640,47 +666,40 @@
     return wrap;
   }
 
-  // Scheme picker. Swapping themes means re-emitting the whole stylesheet
-  // (the values are baked in, not layered), so it just stores and reloads.
-  function themeMenu() {
-    const current = themeName();
-    const menu = el('details', { class: 'cgx-theme-menu' });
-    menu.append(
-      el('summary', { class: 'cgx-stat', title: `Colour scheme — ${THEMES[current].label}` }, '◐'),
+  function themePicker(current) {
+    return el(
+      'div',
+      { class: 'cgx-set-row cgx-set-theme', role: 'radiogroup', 'aria-label': 'Colour scheme' },
+      el('span', { class: 'cgx-set-text' }, el('span', { class: 'name' }, 'Colour scheme')),
       el(
-        'div',
+        'span',
         { class: 'cgx-theme-list' },
-        Object.entries(THEMES).filter(([, t]) => inSeason(t)).map(([key, t]) =>
-          el(
-            'button',
-            {
-              class: 'cgx-theme-opt' + (key === current ? ' on' : ''),
-              type: 'button',
-              onclick: () => {
-                store.set('theme', key);
-                location.reload();
-              },
-            },
-            el('span', { class: 'sw', style: `background: ${t.panel}; border-color: ${t.accent}` }),
-            t.label
-          )
-        )
+        Object.entries(THEMES)
+          .filter(([, t]) => inSeason(t))
+          .map(([key, t]) => {
+            const radio = el('input', { type: 'radio', name: 'cgx-theme', value: key });
+            radio.checked = key === current;
+            return el(
+              'label',
+              { class: 'cgx-theme-opt' },
+              radio,
+              el('span', { class: 'sw', style: `background: ${t.panel}; border-color: ${t.accent}` }),
+              t.label
+            );
+          })
       )
     );
-    // Click-away close, so the list doesn't linger once you've moved on.
-    document.addEventListener('click', (e) => {
-      if (menu.open && !menu.contains(e.target)) menu.open = false;
-    });
-    return menu;
   }
 
-  // Feature toggles live in a modal rather than a dropdown — they need room
-  // for their explanations. Same store-and-reload model as the theme picker:
-  // the gated features render inline all over the tree, so a reload is the
-  // only honest "apply". Saving happens on close, once, so flipping several
+  // Feature toggles live in a modal rather than a dropdown - they need room
+  // for their explanations. The gated features render inline all over the
+  // tree and the theme is baked into the stylesheet, so a reload is the only
+  // honest "apply". Saving happens on close, once, so flipping several
   // switches doesn't reload between each.
   function openSettings() {
     if (document.querySelector('.cgx-settings')) return;
+    const currentTheme = themeName();
+    const themes = themePicker(currentTheme);
     const boxes = {};
     const rows = SETTING_DEFS.map((d) => {
       const box = el('input', { type: 'checkbox' });
@@ -698,10 +717,12 @@
       overlay.remove();
       document.removeEventListener('keydown', onKey);
       const next = Object.fromEntries(SETTING_DEFS.map((d) => [d.key, boxes[d.key].checked]));
-      if (SETTING_DEFS.some((d) => next[d.key] !== !!SETTINGS[d.key])) {
-        store.set('settings', next);
-        location.reload();
-      }
+      const nextTheme = themes.querySelector('input:checked')?.value || currentTheme;
+      const settingsChanged = SETTING_DEFS.some((d) => next[d.key] !== !!SETTINGS[d.key]);
+      const themeChanged = nextTheme !== currentTheme;
+      if (settingsChanged) store.set('settings', next);
+      if (themeChanged) store.set('theme', nextTheme);
+      if (settingsChanged || themeChanged) location.reload();
     };
     const overlay = el(
       'div',
@@ -715,11 +736,12 @@
         'div',
         { class: 'cgx-set-panel' },
         el('h2', {}, 'Redux settings'),
+        themes,
         rows,
         el(
           'div',
           { class: 'cgx-set-foot' },
-          el('span', { class: 'hint' }, 'Changes apply on reload.'),
+          el('span', { class: 'hint' }, 'Changes apply when you close this.'),
           el('button', { class: 'cgx-btn', type: 'button', onclick: close }, 'Done')
         ),
         updateRow()
@@ -766,110 +788,119 @@
 
   const settingsGear = () => el('button', { class: 'cgx-stat cgx-gear', type: 'button', title: 'Redux settings', onclick: openSettings }, iconMark('gear'));
 
-  // The topbar wraps to a second row on narrow windows; the sidebar's sticky
-  // offset and max-height are derived from its real height rather than a
-  // guess, so nothing ends up parked below the fold.
-  function armTopbarHeight(root, topbar) {
-    // offsetHeight, not getBoundingClientRect(): the root's zoom: 1.1 scales
-    // the rect but not offsetHeight, and `top:`/`calc()` want unzoomed px.
-    const sync = () => root.style.setProperty('--topbar-h', topbar.offsetHeight + 'px');
-    sync();
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(sync).observe(topbar);
-    else addEventListener('resize', sync);
+  function armTopbarHide(root, topbar) {
+    const threshold = 8;
+    const position = () => Math.min(Math.max(scrollY, 0), document.documentElement.scrollHeight - innerHeight);
+    const show = () => root.classList.remove('bar-hidden');
+    let last = position();
+    addEventListener(
+      'scroll',
+      () => {
+        const y = position();
+        if (y <= topbar.offsetHeight) {
+          last = y;
+          return show();
+        }
+        if (Math.abs(y - last) < threshold) return;
+        const inUse = topbar.querySelector(':focus-visible');
+        root.classList.toggle('bar-hidden', y > last && !inUse);
+        last = y;
+      },
+      { passive: true }
+    );
+    topbar.addEventListener('focusin', show);
   }
 
   function renderShell(doc, pageContent) {
     const user = parseUserBar(doc);
     rememberHelpLinks(doc);
     const navOpen = store.get('sidebarOpen', true);
+    const topbar = el(
+      'header',
+      { class: 'cgx-topbar' },
+      el(
+        'button',
+        {
+          class: 'cgx-btn icon ghost cgx-nav-toggle',
+          type: 'button',
+          title: 'Toggle sidebar',
+          onclick: () => {
+            const closed = root.classList.toggle('nav-closed');
+            store.set('sidebarOpen', !closed);
+          },
+        },
+        iconMark('collapse')
+      ),
+      el('a', { class: 'cgx-brand', href: '/' }, radMark(), 'CINEMA', el('span', {}, 'GEDDON')),
+      el(
+        'div',
+        { class: 'cgx-user' },
+        !user
+          ? null
+          : [
+              el(
+                'a',
+                { class: 'cgx-stat', href: user.profile, title: user.donor || null },
+                el('span', { class: 'cgx-user-name' }, user.name + (user.donor ? ' ♥' : '')),
+                user.klass ? el('span', { class: 'cgx-user-class' }, user.klass) : null
+              ),
+              user.ratio
+                ? el(
+                    'span',
+                    { class: 'cgx-stat ' + (parseFloat(user.ratio) >= 1 ? 'good' : 'bad'), title: 'Ratio' },
+                    el('span', { class: 'lbl' }, 'ratio'),
+                    el('span', { class: 'val' }, user.ratio)
+                  )
+                : null,
+              user.up
+                ? el(
+                    'span',
+                    { class: 'cgx-stat', title: 'Uploaded / downloaded' },
+                    el('span', { class: 'up' }, '▲'),
+                    el('span', { class: 'val' }, user.up),
+                    el('span', { class: 'down' }, '▼'),
+                    el('span', { class: 'val' }, user.down)
+                  )
+                : null,
+              user.seeding || user.leeching
+                ? el(
+                    'span',
+                    { class: 'cgx-stat', title: 'Seeding / leeching' },
+                    el('span', { class: 'up' }, '⇈'),
+                    el('span', { class: 'val' }, user.seeding || '0'),
+                    el('span', { class: 'down' }, '⇊'),
+                    el('span', { class: 'val' }, user.leeching || '0')
+                  )
+                : null,
+              user.credits
+                ? el(
+                    'a',
+                    { class: 'cgx-stat', href: user.creditsHref, title: 'Credits' },
+                    el('span', { class: 'lbl' }, 'credits'),
+                    el('span', { class: 'val' }, user.credits)
+                  )
+                : null,
+              user.pm
+                ? el(
+                    'a',
+                    { class: 'cgx-stat cgx-pm', href: user.pmHref || '/message.php', title: 'Private messages' },
+                    mailMark(Number(user.pmNew) > 0),
+                    el('span', { class: 'val' }, user.pm),
+                    Number(user.pmNew) > 0 ? el('span', { class: 'cgx-pm-badge' }, user.pmNew + ' new') : null
+                  )
+                : null,
+              settingsGear(),
+              el('a', { href: user.logoutHref, class: 'cgx-logout' }, 'logout'),
+            ],
+        // The pickers belong to the reader, not the session, so logged-out
+        // pages (login/welcome) still get them.
+        user ? null : settingsGear()
+      )
+    );
     const root = el(
       'div',
       { id: 'cg-redux-root', 'data-cgx-version': VERSION, class: navOpen ? null : 'nav-closed' },
-      el(
-        'header',
-        { class: 'cgx-topbar' },
-        el(
-          'button',
-          {
-            class: 'cgx-btn icon ghost cgx-nav-toggle',
-            type: 'button',
-            title: 'Toggle sidebar',
-            onclick: () => {
-              const closed = root.classList.toggle('nav-closed');
-              store.set('sidebarOpen', !closed);
-            },
-          },
-          iconMark('menu')
-        ),
-        el('a', { class: 'cgx-brand', href: '/' }, radMark(), 'CINEMA', el('span', {}, 'GEDDON')),
-        el(
-          'div',
-          { class: 'cgx-user' },
-          !user
-            ? null
-            : [
-                el(
-                  'a',
-                  { class: 'cgx-stat', href: user.profile, title: user.donor || null },
-                  el('span', { class: 'cgx-user-name' }, user.name + (user.donor ? ' ♥' : '')),
-                  user.klass ? el('span', { class: 'cgx-user-class' }, user.klass) : null
-                ),
-                user.ratio
-                  ? el(
-                      'span',
-                      { class: 'cgx-stat ' + (parseFloat(user.ratio) >= 1 ? 'good' : 'bad'), title: 'Ratio' },
-                      el('span', { class: 'lbl' }, 'ratio'),
-                      el('span', { class: 'val' }, user.ratio)
-                    )
-                  : null,
-                user.up
-                  ? el(
-                      'span',
-                      { class: 'cgx-stat', title: 'Uploaded / downloaded' },
-                      el('span', { class: 'up' }, '▲'),
-                      el('span', { class: 'val' }, user.up),
-                      el('span', { class: 'down' }, '▼'),
-                      el('span', { class: 'val' }, user.down)
-                    )
-                  : null,
-                user.seeding || user.leeching
-                  ? el(
-                      'span',
-                      { class: 'cgx-stat', title: 'Seeding / leeching' },
-                      el('span', { class: 'up' }, '⇈'),
-                      el('span', { class: 'val' }, user.seeding || '0'),
-                      el('span', { class: 'down' }, '⇊'),
-                      el('span', { class: 'val' }, user.leeching || '0')
-                    )
-                  : null,
-                user.credits
-                  ? el(
-                      'a',
-                      { class: 'cgx-stat', href: user.creditsHref, title: 'Credits' },
-                      el('span', { class: 'lbl' }, 'credits'),
-                      el('span', { class: 'val' }, user.credits)
-                    )
-                  : null,
-                user.pm
-                  ? el(
-                      'a',
-                      { class: 'cgx-stat cgx-pm', href: user.pmHref || '/message.php', title: 'Private messages' },
-                      mailMark(Number(user.pmNew) > 0),
-                      el('span', { class: 'val' }, user.pm),
-                      Number(user.pmNew) > 0 ? el('span', { class: 'cgx-pm-badge' }, user.pmNew + ' new') : null
-                    )
-                  : null,
-                // Settings + scheme picker sit with the pills; logout stays the last item.
-                settingsGear(),
-                themeMenu(),
-                el('a', { href: user.logoutHref, class: 'cgx-logout' }, 'logout'),
-              ],
-          // The pickers belong to the reader, not the session, so logged-out
-          // pages (login/welcome) still get them.
-          user ? null : [settingsGear(), themeMenu()]
-        )
-      ),
-      el('div', { class: 'cgx-body' }, buildSidebar(doc), el('main', { class: 'cgx-main' }, pageContent))
+      el('div', { class: 'cgx-body' }, buildSidebar(doc), el('div', { class: 'cgx-column' }, topbar, el('main', { class: 'cgx-main' }, pageContent)))
     );
 
     if (theme.decor) root.append(spookyLayer());
@@ -878,16 +909,17 @@
     // Same settings window from the Tampermonkey menu. Optional grant: absent
     // (e.g. under a dev-loader stub without it) the topbar gear still works.
     if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand('Settings', openSettings);
-    armTopbarHeight(root, root.querySelector('.cgx-topbar'));
+    armTopbarHide(root, topbar);
     armImageSpinners(root);
     armImgurProxy(root);
+    armPixhostRelay(root);
     armExternalLinks(root);
-    armSpoilers(root); // catch-all for clones that skipped legacyEmbed (idempotent — armed links lose their href)
+    armSpoilers(root); // catch-all for clones that skipped legacyEmbed (idempotent - armed links lose their href)
   }
 
   // Off-site links open in a new tab. Click delegation catches anchors added
   // at any point (embeds, async refills) without watching the whole tree;
-  // non-http protocols (stremio://) are left alone — target=_blank on those
+  // non-http protocols (stremio://) are left alone - target=_blank on those
   // would spawn a blank tab beside the app prompt.
   function armExternalLinks(root) {
     root.addEventListener('click', (e) => {
@@ -904,7 +936,7 @@
   }
 
   // imgur is ISP-blocked in the UK; imgup.uk relays i.imgur.com images from
-  // Germany (the useful core of the imgur_unblock_via_imgup_uk extension —
+  // Germany (the useful core of the imgur_unblock_via_imgup_uk extension -
   // its toggle/stats/declarativeNetRequest plumbing isn't needed here).
   function imgurProxyUrl(url) {
     if (!SETTINGS.imgurRelay) return url;
@@ -915,14 +947,14 @@
 
   // One observer on the root rewrites every imgur <img> any renderer ever
   // adds (embeds, avatars, posters, modals). Rewritten imgs mutate src again,
-  // but the second pass is a no-op — imgurProxyUrl skips imgup.uk URLs.
+  // but the second pass is a no-op - imgurProxyUrl skips imgup.uk URLs.
   function armImgurProxy(root) {
     const fix = (img) => {
       const src = img.getAttribute('src') || '';
       const prox = imgurProxyUrl(src);
       if (prox !== src) {
         // Chrome's lazy-loader wedges when src is swapped while the original
-        // (ISP-blocked, stalled) request hangs — force eager for these.
+        // (ISP-blocked, stalled) request hangs - force eager for these.
         img.removeAttribute('loading');
         img.src = prox;
       }
@@ -943,7 +975,26 @@
     }).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
   }
 
-  // Every image that has to travel — covers, screenshots, avatars, embeds —
+  function armPixhostRelay(root) {
+    if (!SETTINGS.pixhostRelay) return;
+    const isPixhost = (img) => /^https?:\/\/[\w.-]+\.pixhost\.to\//i.test(img.src);
+    const isUkNotice = (img) => img.naturalWidth === 258 && img.naturalHeight === 126;
+    const check = (img) => {
+      if (img.tagName !== 'IMG' || img.dataset.cgxDirect || !isPixhost(img) || !isUkNotice(img)) return;
+      img.dataset.cgxDirect = img.src;
+      img.referrerPolicy = 'no-referrer';
+      img.removeAttribute('loading');
+      img.src = 'https://external-content.duckduckgo.com/iu/?u=' + encodeURIComponent(img.src);
+    };
+    const restore = (img) => {
+      if (img.tagName === 'IMG' && img.dataset.cgxDirect && !isPixhost(img)) img.src = img.dataset.cgxDirect;
+    };
+    root.addEventListener('load', (e) => check(e.target), true);
+    root.addEventListener('error', (e) => restore(e.target), true);
+    root.querySelectorAll('img').forEach(check);
+  }
+
+  // Every image that has to travel - covers, screenshots, avatars, embeds -
   // sits on a spinning trefoil until it lands. Deliberately NOT a wrapper
   // element: the placeholder is a background on the <img> itself, so no
   // renderer's flex/grid/table layout gets an extra node shoved into it. The
@@ -1066,7 +1117,7 @@
 
   // Toggle a bookmark the way legacy does: its anchors carry an AJAX click
   // handler (bound by anchor id) that adds/removes based on current state.
-  // The bare href is an ADD-ONLY no-JS fallback — fetching it never removes —
+  // The bare href is an ADD-ONLY no-JS fallback - fetching it never removes -
   // so only use it for rows parsed out of fetched (inert) documents.
   function toggleBookmark(t) {
     if (t.bookmarkEl && t.bookmarkEl.isConnected && t.bookmarkEl.ownerDocument === document) {
@@ -1141,7 +1192,13 @@
       key: 'imgurRelay',
       def: true,
       label: 'imgur unblocker',
-      hint: 'Loads i.imgur.com images via the imgup.uk relay — for ISPs that block imgur',
+      hint: 'Loads i.imgur.com images via the imgup.uk relay, for ISPs that block imgur',
+    },
+    {
+      key: 'pixhostRelay',
+      def: true,
+      label: 'Pixhost unblocker',
+      hint: 'Loads Pixhost images via DuckDuckGo when Pixhost says the UK is blocked',
     },
     {
       key: 'imdbTitler',
@@ -1163,7 +1220,7 @@
     return null;
   }
 
-  // Title/year/type via IMDb's public suggestion API — plain JSON, no bot
+  // Title/year/type via IMDb's public suggestion API - plain JSON, no bot
   // challenge (the reference-page approach gets HTTP 202'd by IMDb's WAF).
   function fetchImdbTitle(imdbId, onDone) {
     const xhr = gmXhr();
@@ -1202,7 +1259,7 @@
   }
 
   // CG torrents sharing this IMDB ID, from the search-results page. Calls
-  // onDone(count, torrents) — count is cached, the parsed rows are not.
+  // onDone(count, torrents) - count is cached, the parsed rows are not.
   function fetchDupeCount(t, onDone) {
     fetch(t.cgSearch, { credentials: 'same-origin' })
       .then((r) => r.text())
@@ -1221,7 +1278,7 @@
 
   // Film info panel for browse.php?search=tt… pages. Primary source: the
   // Letterboxd film page (JSON-LD + og:description + cast links) reached via
-  // its /imdb/<id>/ redirect — IMDb's own pages bot-wall background requests.
+  // its /imdb/<id>/ redirect - IMDb's own pages bot-wall background requests.
   // Fallback: IMDb's suggestion API. Cached per film.
   function fetchFilmInfo(imdbId, cb) {
     const xhr = gmXhr();
@@ -1237,7 +1294,7 @@
           try {
             const hit = (JSON.parse(res.responseText).d || []).find((d) => d.id === imdbId);
             if (!hit) return;
-            // partial: fallback data — retry the full Letterboxd fetch next visit
+            // partial: fallback data - retry the full Letterboxd fetch next visit
             const info = { v: 2, title: hit.l, year: hit.y, poster: hit.i?.imageUrl, cast: hit.s ? hit.s.split(', ') : [], partial: true };
             store.set('film:' + imdbId, info);
             cb(info);
@@ -1283,7 +1340,7 @@
   }
 
   function openPosterModal(src, alt) {
-    // LB poster URLs encode their crop size — ask for a bigger one, fall back
+    // LB poster URLs encode their crop size - ask for a bigger one, fall back
     // to the original if that rendition doesn't exist.
     const big = src.replace(/-\d+-\d+-\d+-\d+-crop/, '-0-1000-0-1500-crop');
     const img = el('img', { class: 'cgx-modal-img', src: big, alt });
@@ -1306,7 +1363,7 @@
     document.getElementById('cg-redux-root')?.appendChild(overlay);
   }
 
-  // Director/cast names as CG searches — blunt name-text search against
+  // Director/cast names as CG searches - blunt name-text search against
   // titles+descriptions (descr=1), but it's what old CG offers.
   const nameSearchLink = (name) =>
     el(
@@ -1413,7 +1470,7 @@
     return box;
   }
 
-  // torrentCtx (optional, details pages): { titleWrap, titleRow, download } —
+  // torrentCtx (optional, details pages): { titleWrap, titleRow, download } -
   // the torrent title block heads the card body and survives async refills.
   function buildFilmHero(imdbId, torrentCtx) {
     const hero = el('section', { class: 'cgx-hero' });
@@ -1499,6 +1556,81 @@
         else setTimeout(() => fetchDupeCount(t, apply), 600 * delay++);
       }
     }
+  }
+
+  const BROWSE_FLAGS = {
+    bookmarked: 'Bookmarked',
+    snatched: 'Snatched',
+    bonus: 'Bonus torrents',
+    noenglish: 'No English',
+    trumpable: 'Trumpable',
+    noimdb: 'No IMDb',
+    freeleech: 'Freeleech',
+  };
+
+  function browseCategories(doc) {
+    const select = [...doc.querySelectorAll('form select[name="cat"]')].find((s) => s.options.length > 1);
+    return new Map([...(select?.options || [])].filter((o) => Number(o.value)).map((o) => [o.value, txt(o)]));
+  }
+
+  function ownerLabel(doc, owner) {
+    const mine = [...doc.querySelectorAll('a[href*="owner="]')].find((a) => /^my uploads$/i.test(txt(a)));
+    return mine && new URL(mine.href).searchParams.get('owner') === owner ? 'My uploads' : 'User uploads';
+  }
+
+  function listingCrumbs(doc, query) {
+    const params = new URLSearchParams(query);
+    const categories = browseCategories(doc);
+    const ids = [...params.keys()].filter((k) => /^c\d+$/.test(k)).map((k) => k.slice(1));
+    if (Number(params.get('cat'))) ids.push(params.get('cat'));
+    const names = [...new Set(ids)].map((id) => categories.get(id)).filter(Boolean);
+    const search = (params.get('search') || '').trim();
+    const labels = [
+      names.length > 2 ? `${names.length} categories` : names.join(' + '),
+      ...Object.keys(BROWSE_FLAGS).filter((k) => params.get(k)).map((k) => BROWSE_FLAGS[k]),
+      params.get('owner') ? ownerLabel(doc, params.get('owner')) : '',
+      search ? `Search: ${search}` : '',
+    ].filter(Boolean);
+    const page = Number(params.get('page')) || 0;
+    const firstPage = new URLSearchParams(params);
+    firstPage.delete('page');
+    return [
+      labels.length ? { label: labels.join(', '), href: '/browse.php?' + firstPage } : null,
+      page ? { label: `Page ${page + 1}`, href: '/browse.php?' + params } : null,
+    ].filter(Boolean);
+  }
+
+  function cameFromListing(torrentId) {
+    const key = 'cgx:trail';
+    try {
+      const from = document.referrer ? new URL(document.referrer) : null;
+      if (from && from.origin === location.origin && from.pathname === '/browse.php') {
+        sessionStorage.setItem(key, JSON.stringify({ torrentId, query: from.search }));
+        return from.search;
+      }
+      const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+      return saved && saved.torrentId === torrentId ? saved.query : '';
+    } catch {
+      return '';
+    }
+  }
+
+  function categoryCrumb(doc, name) {
+    const match = [...browseCategories(doc)].find(([, label]) => label.toLowerCase() === name.toLowerCase());
+    return match ? [{ label: match[1], href: `/browse.php?c${match[0]}=1` }] : [];
+  }
+
+  function breadcrumbs(crumbs) {
+    const trail = [{ label: 'Browse', href: '/browse.php' }, ...crumbs];
+    return el(
+      'nav',
+      { class: 'cgx-trail', 'aria-label': 'Breadcrumb' },
+      trail.map((c, i) =>
+        i === trail.length - 1
+          ? el('span', { class: 'here', 'aria-current': 'page', title: c.label }, c.label)
+          : el('a', { href: c.href }, c.label)
+      )
+    );
   }
 
   function renderBrowse(doc) {
@@ -1750,9 +1882,11 @@
       )
     );
 
+    const crumbs = listingCrumbs(doc, location.search);
     const content = el(
       'div',
       {},
+      crumbs.length ? breadcrumbs(crumbs) : null,
       el(
         'div',
         { class: 'cgx-toolbar' },
@@ -1809,7 +1943,7 @@
       } else if (/^avatar$/i.test(label)) {
         avatar = val.querySelector('img')?.src || null;
       } else if (!table || /^info$/i.test(label)) {
-        // Info may legitimately contain a BBCode table — keep it as a field.
+        // Info may legitimately contain a BBCode table - keep it as a field.
         fields.push({ label, val });
       }
     }
@@ -1823,7 +1957,7 @@
     for (const n of cell.childNodes) {
       if (n.nodeType === Node.TEXT_NODE) kids.push(n.textContent);
       else if (n.nodeName === 'A') {
-        // Keep EVERY img in the anchor — the "Favourites rcvd." heart is a
+        // Keep EVERY img in the anchor - the "Favourites rcvd." heart is a
         // segmented favstack_start/mid/end sprite run, not a single image.
         const imgs = [...n.querySelectorAll('img')];
         kids.push(
@@ -1931,7 +2065,7 @@
             // drop the toggle after layout if one row already fits them all.
             const cigars = /cigar/i.test(label) && val.querySelectorAll('img').length > 6;
             // Info is server-rendered BBCode (formatting, images, [hide]
-            // spoilers) — embed the real markup at full width instead of
+            // spoilers) - embed the real markup at full width instead of
             // flattening it through adoptValue.
             const info = /^info$/i.test(label);
             const num = info
@@ -1946,7 +2080,7 @@
                 toggle.title = open ? 'Collapse' : 'Show all';
               });
               // The cigar imgs carry no size attributes, so overflow can only
-              // be judged after they load — poll briefly and drop the toggle
+              // be judged after they load - poll briefly and drop the toggle
               // if the single nowrap row turns out to fit the lot.
               let tries = 0;
               const probe = setInterval(() => {
@@ -1975,10 +2109,10 @@
 
   // [hide] BBCode renders as <a href="javascript:klappe_news('ID')"> +
   // <div id="kID" style="display:none">. In a clone that href still resolves
-  // the ORIGINAL (hidden) div — duplicate id, earlier in document order — so
+  // the ORIGINAL (hidden) div - duplicate id, earlier in document order - so
   // the toggle looks dead. Re-wire it to the clone's own div.
   function armSpoilers(scope) {
-    // The site emits "javascript: klappe_news('ID')" — note the space.
+    // The site emits "javascript: klappe_news('ID')" - note the space.
     scope.querySelectorAll('a[href^="javascript:"]').forEach((a) => {
       const href = a.getAttribute('href');
       if (!/klappe_news/.test(href)) return;
@@ -2006,32 +2140,33 @@
     armSpoilers(wrap);
     wrap.querySelectorAll('img').forEach((img) => {
       // Legacy BBCode thumbs expand inline via an onclick attribute (which
-      // survives cloning). Kill that behavior — they keep their thumbnail
+      // survives cloning). Kill that behavior - they keep their thumbnail
       // width and get the same zoom modal as every other image.
       const legacyToggle = /this\.width/.test(img.getAttribute('onclick') || '');
       if (legacyToggle) img.removeAttribute('onclick');
       if (!legacyToggle && !/\.(jpe?g|png|webp)/i.test(img.getAttribute('src') || '')) return;
-      // Only meaningfully large images get the zoom treatment — icons,
+      // Only meaningfully large images get the zoom treatment - icons,
       // smilies, flags and other furniture stay plain.
       const arm = () => {
-        if (img.naturalWidth < 120 || img.naturalHeight < 120) return;
+        if (img.classList.contains('cgx-zoomable') || img.naturalWidth < 120 || img.naturalHeight < 120) return;
         img.classList.add('cgx-zoomable');
         img.addEventListener('click', () => openPosterModal(img.src, img.alt || ''));
       };
-      img.complete && img.naturalWidth ? arm() : img.addEventListener('load', arm, { once: true });
+      if (img.complete) arm();
+      img.addEventListener('load', arm);
     });
     return wrap;
   }
 
   // Make a <details> remember whether it was open. The key is the page's path
   // plus the section's own label with digits stripped, so "Comments (14)" and
-  // "Comments (203+)" are the same panel — and a panel's state carries from one
+  // "Comments (203+)" are the same panel - and a panel's state carries from one
   // torrent/user/thread to the next, which is what you actually want out of
   // "always show me the mediainfo".
   function rememberOpen(details, label, fallbackOpen = false) {
     const key = 'open:' + location.pathname + '|' + String(label).toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
     // 'force' = the page context demands it open this once (e.g. you followed a
-    // link to comment page 3) — still recorded from here on.
+    // link to comment page 3) - still recorded from here on.
     const saved = store.get(key, null);
     if (fallbackOpen === 'force' || (saved == null ? fallbackOpen : saved)) details.setAttribute('open', '');
     else details.removeAttribute('open');
@@ -2044,6 +2179,76 @@
       el('details', { class: 'cgx-user-section' }, el('summary', {}, title), el('div', { class: 'cgx-section-body' }, body)),
       title,
       open
+    );
+  }
+
+  function parseMediainfo(cell) {
+    const tables = [...cell.querySelectorAll(':scope > table')];
+    const reports = [...cell.querySelectorAll(':scope > div')];
+    if (!tables.length || tables.length !== reports.length) return null;
+    const parsed = tables.map((table, index) => {
+      const [head, ...rows] = [...table.rows].filter((row) => row.cells.length);
+      const groups = [...(head?.cells || [])]
+        .filter((c) => c.classList.contains('colhead') && c.colSpan === 2)
+        .map((c) => ({ title: txt(c), rows: [] }));
+      const notes = [];
+      for (const row of rows) {
+        if (row.cells.length === 1) {
+          const label = txt(row.cells[0].querySelector('b'));
+          const value = txt(row.cells[0]).slice(label.length).trim();
+          if (value) notes.push({ label: label.replace(/:$/, ''), value });
+          continue;
+        }
+        groups.forEach((group, i) => {
+          const label = txt(row.cells[i * 2]);
+          const value = txt(row.cells[i * 2 + 1]);
+          if (label || value) group.rows.push({ label, value });
+        });
+      }
+      const report = [...reports[index].childNodes]
+        .map((n) => (n.nodeName === 'BR' ? '\n' : n.textContent.replace(/[\r\n]+/g, '')))
+        .join('')
+        .trim();
+      return { groups: groups.filter((g) => g.rows.length), notes, report };
+    });
+    return parsed.every((m) => m.groups.length) ? parsed : null;
+  }
+
+  function mediainfoReport(text) {
+    const body = el('pre', { class: 'cgx-mi-report', hidden: '' }, text);
+    const button = el('button', { class: 'cgx-btn ghost sm', type: 'button', 'aria-expanded': 'false' }, 'Show');
+    button.addEventListener('click', () => {
+      body.hidden = !body.hidden;
+      button.textContent = body.hidden ? 'Show' : 'Hide';
+      button.setAttribute('aria-expanded', String(!body.hidden));
+    });
+    return el('div', { class: 'cgx-stat-tile full' }, el('div', { class: 'num' }, button), el('div', { class: 'lbl' }, 'Full report'), body);
+  }
+
+  function mediainfoPanel(cell) {
+    const parsed = parseMediainfo(cell);
+    if (!parsed) return legacyEmbed(cell);
+    const tile = ({ label, value }, cls = '') =>
+      el('div', { class: 'cgx-stat-tile' + cls }, el('div', { class: 'num' }, value), el('div', { class: 'lbl' }, label));
+    return el(
+      'div',
+      {},
+      parsed.map((m) =>
+        el(
+          'div',
+          { class: 'cgx-info-tiles cgx-mi' },
+          m.groups.map((g) =>
+            el(
+              'div',
+              { class: 'cgx-mi-group' + (g.rows.every((row) => /^#\d+$/.test(row.label)) ? ' numbered' : '') },
+              el('h4', {}, g.title),
+              g.rows.map((row) => tile(row))
+            )
+          ),
+          m.notes.map((note) => tile(note, ' full')),
+          m.report ? mediainfoReport(m.report) : null
+        )
+      )
     );
   }
 
@@ -2178,7 +2383,7 @@
   // #show_peerlist link on the page; clicking fills #peerlist_cell with
   // seeder/leecher counts in <b> and a table (User, Connectable, …). Users
   // are anonymized plain text ("Member X"); the Cigar and PM columns are
-  // POST mini-forms — rebuild those as working buttons.
+  // POST mini-forms - rebuild those as working buttons.
   function buildPeerTable(peerCell) {
     const table = peerCell.querySelector('table');
     if (!table) return null;
@@ -2275,7 +2480,7 @@
     );
   }
 
-  // details.php has no comment box of its own — it only links out to
+  // details.php has no comment box of its own - it only links out to
   // comment.php. Pull that page's real form in here on demand (rather than
   // reconstructing its fields and hoping) so you can reply without leaving
   // the torrent.
@@ -2298,8 +2503,8 @@
         body.textContent = '';
         if (!form) {
           body.append(
-            el('p', { class: 'cgx-hint' }, "Couldn't load the comment box here — "),
-            el('a', { href }, 'open it on its own page')
+            el('p', { class: 'cgx-hint' }, "Couldn't load the comment box here. "),
+            el('a', { href }, 'Open it on its own page')
           );
           return;
         }
@@ -2377,7 +2582,7 @@
     for (const label of INFO_LABELS) {
       const cell = d.cells[label];
       if (!cell) continue;
-      // "I have this" is a live legacy form (checkbox + submit) — adoptValue
+      // "I have this" is a live legacy form (checkbox + submit) - adoptValue
       // would strip the inputs, so proxy them instead.
       if (label === 'I have this') {
         const legacyBox = cell.querySelector('input[type="checkbox"]');
@@ -2482,7 +2687,7 @@
     }
     tiles.push(...fullTiles);
 
-    // Torrent title block — heads the merged film card when we have an IMDB
+    // Torrent title block - heads the merged film card when we have an IMDB
     // id, or sits in its own panel otherwise. The year moves out of the rip
     // tag ("1936/BRRIP/…" → "BRRIP/…") to sit beside the title.
     let year = null;
@@ -2553,9 +2758,12 @@
     );
     const downloadBtn = d.download ? el('a', { class: 'cgx-btn primary', href: d.download }, iconMark('download'), 'Download .torrent') : null;
 
+    const torrentId = new URLSearchParams(location.search).get('id');
+    const listing = listingCrumbs(doc, cameFromListing(torrentId));
     const content = el(
       'div',
       {},
+      breadcrumbs([...(listing.length ? listing : categoryCrumb(doc, txt(d.cells['Type']))), { label: d.name }]),
       d.imdbIds.length === 1
         ? buildFilmHero(d.imdbId, { titleWrap, titleRow, download: downloadBtn })
         : el('section', { class: 'cgx-panel cgx-detail-head' }, titleWrap, el('div', { class: 'cgx-hero-links' }, downloadBtn, d.imdbIds.length ? null : youtubeButton(d.name, year))),
@@ -2576,7 +2784,7 @@
             el('div', { class: 'cgx-info-tiles' }, tiles)
           )
         : null,
-      d.cells['mediainfo'] ? collapsible('Mediainfo', legacyEmbed(d.cells['mediainfo'])) : null,
+      d.cells['mediainfo'] ? collapsible('Mediainfo', mediainfoPanel(d.cells['mediainfo'])) : null,
       d.cells['Other torrents'] ? collapsible('Other torrents', legacyEmbed(d.cells['Other torrents'])) : null,
       d.alsoGot.length
         ? collapsible(
@@ -2747,15 +2955,17 @@
   function renderIndex(doc) {
     const d = parseIndex(doc);
 
-    const newsItem = (p) =>
-      el(
+    const newsKey = (p) => [p.date, p.title].join(' ');
+    const newsItem = (p, index) => {
+      const button = p.body ? el('button', { class: 'cgx-news-toggle', type: 'button' }, p.title) : null;
+      const item = el(
         'article',
         { class: 'cgx-news-item' },
         el('div', { class: 'cgx-news-marker' }, radMark()),
         el(
           'div',
           { class: 'cgx-news-head' },
-          el('h4', {}, p.title),
+          el('h4', {}, button || p.title),
           el(
             'span',
             { class: 'cgx-news-meta' },
@@ -2764,8 +2974,16 @@
             p.date ? ' · ' + p.date : ''
           )
         ),
-        p.body ? el('div', { class: 'cgx-news-body' }, legacyEmbed(p.body)) : null
+        p.body ? el('div', { class: 'cgx-fold' }, el('div', { class: 'cgx-news-body' }, legacyEmbed(p.body))) : null
       );
+      if (!button) return item;
+      const startClosed = store.get('newsClosed', {})[newsKey(p)] ?? index > 0;
+      return armFold(item, button, startClosed, (closed) => {
+        const current = new Set(d.news.map(newsKey));
+        const kept = Object.entries(store.get('newsClosed', {})).filter(([key]) => current.has(key));
+        store.set('newsClosed', { ...Object.fromEntries(kept), [newsKey(p)]: closed });
+      });
+    };
 
     let pollSection = null;
     if (d.poll && d.poll.choices) {
@@ -2864,7 +3082,7 @@
 
   function parseCredits(doc) {
     // Heading is an <h2> ("You have N credits available to spend."); items are
-    // 2-cell label/value rows in a nested table — sweep and dedupe by label.
+    // 2-cell label/value rows in a nested table - sweep and dedupe by label.
     const head = [...doc.querySelectorAll('h1, h2, td.colhead')].find((h) => /credits available/i.test(txt(h)));
     const seen = new Set();
     const items = [...doc.querySelectorAll('tr')]
@@ -2880,7 +3098,7 @@
 
     const itemTile = (it) => {
       const link = it.cell.querySelector('a');
-      // Items this account can still buy may carry live form controls — keep
+      // Items this account can still buy may carry live form controls - keep
       // them functional rather than rebuilding.
       const hasControls = it.cell.querySelector('input:not([type="hidden"]), select, textarea, button');
       let value;
@@ -2932,7 +3150,7 @@
   const leafTables = (doc) =>
     [...doc.querySelectorAll('table')].filter((t) => t.rows.length > 1 && !t.querySelector('table'));
 
-  // viewrequests.php — currently just an "offline" notice; keep a legacy
+  // viewrequests.php - currently just an "offline" notice; keep a legacy
   // fallback so the page still works if requests ever come back.
   function renderRequests(doc) {
     const notice = [...doc.querySelectorAll('h1, h2, p')].find((n) => /requests are offline/i.test(txt(n)));
@@ -3010,7 +3228,7 @@
     );
   }
 
-  /* featurama.php — bid credits toward the torrents you want featured */
+  /* featurama.php - bid credits toward the torrents you want featured */
 
   function parseFeaturama(doc) {
     const tt = doc.querySelector('table.torrenttable');
@@ -3079,7 +3297,7 @@
             el('h3', {}, 'Featurama'),
             d.votedLink ? el('a', { class: 'cgx-btn ghost', href: d.votedLink.href }, txt(d.votedLink).replace(/[[\]]/g, '')) : null
           ),
-          el('p', { class: 'cgx-hint' }, 'Spend credits to vote torrents into the featured slots — highest totals win.'),
+          el('p', { class: 'cgx-hint' }, 'Spend credits to vote torrents into the featured slots. Highest totals win.'),
           el(
             'div',
             { class: 'cgx-tbl-wrap' },
@@ -3168,7 +3386,7 @@
                         el('td', {}, c.entriesHref ? el('a', { href: c.entriesHref }, c.entries) : c.entries),
                         el('td', {}, c.contendersHref ? el('a', { href: c.contendersHref }, c.contenders) : c.contenders),
                         el('td', {}, `${c.start} → ${c.end}`),
-                        el('td', {}, c.winnerHref ? el('a', { href: c.winnerHref }, c.winner) : c.winner || '—')
+                        el('td', {}, c.winnerHref ? el('a', { href: c.winnerHref }, c.winner) : c.winner || '-')
                       )
                     )
                   )
@@ -3301,7 +3519,7 @@
     );
   }
 
-  /* chat.php — IRC. Legacy is an intro line + irc:// links + a mibbit web
+  /* chat.php - IRC. Legacy is an intro line + irc:// links + a mibbit web
      client link; we embed mibbit on demand rather than auto-loading it. */
 
   function renderIrc(doc) {
@@ -3313,7 +3531,7 @@
     const chan = anchors.find((a) => txt(a).trim().startsWith('#'));
     const server = anchors.find((a) => (a.getAttribute('href') || '').startsWith('irc') && !txt(a).trim().startsWith('#'));
 
-    // The legacy page's web client was mibbit, which shut down — Kiwi IRC is
+    // The legacy page's web client was mibbit, which shut down - Kiwi IRC is
     // its recommended replacement and loads happily in a frame.
     const chanName = chan ? txt(chan).trim() : '#cinemageddon';
     const serverHost = server ? txt(server).trim() : 'irc.cinemageddon.net';
@@ -3357,7 +3575,7 @@
           el(
             'p',
             { class: 'cgx-hint' },
-            `The channel is ${chanName} on ${serverHost}. Use the web chat below (Kiwi IRC — the old mibbit client shut down) or a desktop client such as mIRC.`
+            `The channel is ${chanName} on ${serverHost}. Use the web chat below (Kiwi IRC, as the old mibbit client shut down) or a desktop client such as mIRC.`
           ),
           el(
             'div',
@@ -3373,7 +3591,7 @@
   }
 
   /* --------------------------------- login page ------------------------------ */
-  // Standalone shell (no sidebar/topbar — we're logged out). The REAL legacy
+  // Standalone shell (no sidebar/topbar - we're logged out). The REAL legacy
   // form is reparented, not cloned or proxied: submission, the returnto
   // hidden field, and browser password autofill all keep working, and the
   // script never touches credentials.
@@ -3394,7 +3612,7 @@
     const ircA = findA(/^on irc$/i);
 
     form.classList.add('cgx-login-form');
-    // The "you need cookies" note lives inside the form — our footer already
+    // The "you need cookies" note lives inside the form - our footer already
     // says it, so drop the duplicate (element or bare text node).
     [...form.childNodes].forEach((n) => {
       if (/cookies enabled/i.test(n.textContent || '')) n.remove();
@@ -3408,7 +3626,7 @@
         { class: 'cgx-login-wrap' },
         el('div', { class: 'cgx-brand' }, radMark(), 'CINEMA', el('span', {}, 'GEDDON')),
         notLoggedIn
-          ? el('div', { class: 'cgx-login-alert' }, 'That page needs an account — log in and you’ll be sent straight back.')
+          ? el('div', { class: 'cgx-login-alert' }, 'That page needs an account. Log in and you’ll be sent straight back.')
           : null,
         el(
           'div',
@@ -3427,7 +3645,7 @@
           { class: 'cgx-login-help' },
           'Cookies must be enabled. Trouble logging in? Clear your cookies',
           clearA ? [' or ', el('a', { href: clearA.href }, 'reset your session')] : null,
-          ircA ? [' — still stuck? Ask ', el('a', { href: ircA.href }, 'on IRC')] : null,
+          ircA ? ['. Still stuck? Ask ', el('a', { href: ircA.href }, 'on IRC')] : null,
           '.'
         )
       )
@@ -3477,7 +3695,7 @@
   }
 
   function renderSignup(doc) {
-    // Signups are invite-only these days — but if the form ever comes back,
+    // Signups are invite-only these days - but if the form ever comes back,
     // reparent it like the login form so autofill keeps working.
     const form = [...doc.forms].find((f) => f.querySelector('input[type="password"]'));
     let card;
@@ -3487,7 +3705,7 @@
     } else {
       const msg =
         (txt(doc.body).match(/(?:arr matey)?[^.]*no moar open signups[^.]*\.\s*[^.]*\./i) || [])[0] ||
-        'Signups are currently closed — you need an invite from a registered user.';
+        'Signups are currently closed. You need an invite from a registered user.';
       card = el(
         'div',
         { class: 'cgx-panel cgx-empty' },
@@ -3525,7 +3743,7 @@
   // top + bottom. Scope to the densest container, then window the numbers.
   function pagerFrom(cands) {
     if (!cands.length) return null;
-    // Group by block ancestor, not parentElement — viewforum wraps every pager
+    // Group by block ancestor, not parentElement - viewforum wraps every pager
     // link in its own <b>, which would shatter the pager into 1-link groups.
     const block = (a) => a.closest('p, td, div, center') || a.parentElement;
     const byBlock = new Map();
@@ -3587,7 +3805,7 @@
     );
   }
 
-  /* users.php — user search + listing */
+  /* users.php - user search + listing */
 
   function renderUsers(doc) {
     const form = [...doc.forms].find(
@@ -3663,7 +3881,7 @@
     );
   }
 
-  /* staff.php — the command chain, top brass first. Names keep their legacy
+  /* staff.php - the command chain, top brass first. Names keep their legacy
      class colors: the anchor's inner markup (font/span coloring) is cloned
      verbatim rather than flattened to text. */
 
@@ -3711,7 +3929,7 @@
     );
   }
 
-  /* log.php — the site log */
+  /* log.php - the site log */
 
   function renderSiteLog(doc) {
     const form = [...doc.forms].find((f) => (f.getAttribute('action') || '').includes('log'));
@@ -3905,14 +4123,14 @@
                   )
                 )
               )
-            : el('p', { class: 'cgx-hint' }, 'No bookmarks yet — hit the ★ on any torrent.'),
+            : el('p', { class: 'cgx-hint' }, 'No bookmarks yet. Hit the star on any torrent.'),
           pagerNav(doc)
         )
       )
     );
   }
 
-  /* friends.php — friends + blocked lists */
+  /* friends.php - friends + blocked lists */
 
   function renderFriends(doc) {
     // One nested table per user inside the section's cell: outer row =
@@ -3924,7 +4142,7 @@
       if (!head) return [];
       // Friends: the header's own cell holds one nested table per user.
       // Blocked: entries sit in SIBLING ROWS of the header's table ("[D] Name"
-      // lines, no avatar) — widen to the table when the cell has no users.
+      // lines, no avatar) - widen to the table when the cell has no users.
       let holder = head.closest('td') || head.parentElement;
       if (!holder.querySelector('a[href*="userdetails"]')) holder = head.closest('table') || holder;
       return [...new Set([...holder.querySelectorAll('a[href*="userdetails"]')].map((a) => a.closest('tr')))]
@@ -3992,7 +4210,7 @@
     );
   }
 
-  /* myreseeds.php — seeds wanted */
+  /* myreseeds.php - seeds wanted */
 
   function renderReseeds(doc) {
     const head = [...doc.querySelectorAll('td.colhead, h1, h2')].find((h) => /seeds wanted/i.test(txt(h)));
@@ -4022,7 +4240,7 @@
     );
   }
 
-  /* polls.php — previous polls archive */
+  /* polls.php - previous polls archive */
 
   function renderPolls(doc) {
     const tables = leafTables(doc).filter((t) => /\d+%/.test(txt(t)) && [...t.rows].some((r) => r.cells.length >= 2));
@@ -4075,10 +4293,10 @@
     );
   }
 
-  /* help/index.php — help contents directory */
+  /* help/index.php - help contents directory */
 
   function renderHelp(doc) {
-    // Rows alternate with empty spacer rows — keep only the 2-cell ones.
+    // Rows alternate with empty spacer rows - keep only the 2-cell ones.
     const t = leafTables(doc).find(
       (x) => [...x.rows].filter((r) => r.cells.length === 2 && r.querySelector('a')).length >= 3
     );
@@ -4114,13 +4332,13 @@
     );
   }
 
-  /* /help/*.php + testconnect.php — static help articles (and the port
+  /* /help/*.php + testconnect.php - static help articles (and the port
      checker's form). Article tables are 1-col: a short title row, then body
      rows. The site's cheeky page titles make good headers, so keep them. */
 
   function renderHelpArticle(doc) {
     // Articles are anchored by td.colhead section titles; the body (including
-    // nested tables) lives in the same — innermost — table. closest() gives
+    // nested tables) lives in the same - innermost - table. closest() gives
     // that inner table, never the page layout table.
     const SKIP = /^(Community|Torrents|Support|Personal|Search)$/i;
     const heads = [...doc.querySelectorAll('td.colhead, h1')].filter((h) => txt(h).trim() && !SKIP.test(txt(h).trim()));
@@ -4132,12 +4350,12 @@
       seenT.add(table);
       const clone = table.cloneNode(true);
       clone.querySelectorAll('td.colhead, h1').forEach((x) => x.closest('tr')?.remove());
-      // Any live form is reparented separately below — drop its inert copy.
+      // Any live form is reparented separately below - drop its inert copy.
       clone.querySelectorAll('form, input, select, textarea, button').forEach((n) => n.remove());
       panels.push(el('section', { class: 'cgx-panel cgx-article' }, el('h3', {}, txt(h).trim()), legacyEmbed(clone)));
     }
 
-    // The port checker (and any future helper) ships a real form — reparent it.
+    // The port checker (and any future helper) ships a real form - reparent it.
     const form = [...doc.forms].find((f) => !(f.getAttribute('action') || '').includes('browse'));
     if (form) {
       form.classList.add('cgx-repform');
@@ -4207,15 +4425,15 @@
                   )
                 )
               )
-            : el('p', { class: 'cgx-hint' }, 'No subscriptions yet — hit Subscribe on any COCKS page.')
+            : el('p', { class: 'cgx-hint' }, 'No subscriptions yet. Hit Subscribe on any COCKS page.')
         )
       )
     );
   }
 
-  /* upload.php + my.php — the real legacy forms, reparented and restyled */
+  /* upload.php + my.php - the real legacy forms, reparented and restyled */
 
-  // A control's hint is whatever markup shares its table cell — cloned with
+  // A control's hint is whatever markup shares its table cell - cloned with
   // the controls stripped out, so the live control can be moved separately
   // and the legacy <font>/<b> styling survives.
   function legacyNote(control) {
@@ -4279,7 +4497,7 @@
     const gemsNote = callout(/hidden gems/i);
     // The bdrips advisory is a bare span in the description cell, outside the
     // nested table that holds the legacy BBCode buttons + textarea (which is
-    // why noteFor('descr') — keyed on the textarea's own td — can't see it).
+    // why noteFor('descr') - keyed on the textarea's own td - can't see it).
     const descrSpan = [...form.querySelectorAll('td > span')].find((s) => /bdrips/i.test(txt(s)));
     const descrNote = descrSpan ? el('div', { class: 'cgx-upnote' }, descrSpan) : null;
 
@@ -4294,7 +4512,7 @@
       'label',
       { class: 'cgx-dropzone' },
       radMark(),
-      el('span', { class: 'cgx-drop-text' }, el('strong', {}, 'Choose a .torrent file'), ' — or drag it here'),
+      el('span', { class: 'cgx-drop-text' }, el('strong', {}, 'Choose a .torrent file'), ' or drag it here'),
       dropName,
       fileInput
     );
@@ -4319,7 +4537,7 @@
 
     const submitBtn = form.querySelector('input[type="submit"]');
     // The gutted legacy markup (two stacked tables + a loose hidden input)
-    // stays in the form, display:none — hidden inputs like MAX_FILE_SIZE
+    // stays in the form, display:none - hidden inputs like MAX_FILE_SIZE
     // still submit.
     [...form.children].forEach((n) => n.classList.add('cgx-up-legacy'));
 
@@ -4519,7 +4737,7 @@
     const rowByLabel = (re) => [...form.querySelectorAll('tr')].find((r) => r.cells?.length >= 2 && re.test(txt(r.cells[0])));
 
     // Default-categories checkboxes live in a nested table, one label cell
-    // beside each box — rebuilt as a flat chip grid.
+    // beside each box - rebuilt as a flat chip grid.
     const catsRow = rowByLabel(/default categories/i);
     const catsField = catsRow
       ? el(
@@ -4665,7 +4883,7 @@
 
   /* ------------------------- snatches / comments / cigars / tags -------------- */
 
-  // viewsnatches.php?id=<torrent> — who snatched a torrent.
+  // viewsnatches.php?id=<torrent> - who snatched a torrent.
   function renderSnatches(doc) {
     const t = leafTables(doc).find((x) => /Username/.test(txt(x.rows[0])) && /Share Ratio/i.test(txt(x.rows[0])));
     if (!t) throw new Error('no snatch table');
@@ -4722,7 +4940,7 @@
     );
   }
 
-  // comment.php — full comment composer + recent comments preview.
+  // comment.php - full comment composer + recent comments preview.
   function renderCommentComposer(doc) {
     const form = [...doc.forms].find((f) => f.querySelector('textarea'));
     if (!form) throw new Error('no comment form');
@@ -4780,7 +4998,7 @@
     );
   }
 
-  // cigars.php — send a cigar (credits gift), or the ?smoke=ID result screen.
+  // cigars.php - send a cigar (credits gift), or the ?smoke=ID result screen.
   function renderCigars(doc) {
     const form = [...doc.forms].find((f) => f.elements.receiver && f.elements.reason);
     if (!form) return cigarSmoked(doc);
@@ -4798,7 +5016,7 @@
     const reason = form.elements.reason;
     const hidden = [...form.querySelectorAll('input[type="hidden"]')];
     const submitBtn = form.querySelector('input[type="submit"]');
-    // The legacy form is label text nodes + inline inputs — nothing worth
+    // The legacy form is label text nodes + inline inputs - nothing worth
     // keeping in place, so rebuild it wholesale around the live controls.
     while (form.firstChild) form.firstChild.remove();
 
@@ -4827,7 +5045,7 @@
     );
   }
 
-  // The smoke-result screens keep the site's own copy — "Mmm... carcinogenic."
+  // The smoke-result screens keep the site's own copy - "Mmm... carcinogenic."
   // with the credits line on success, an all-caps telling-off on a resmoke.
   // Both are just an h2 + a one-liner in td.embedded.
   function cigarSmoked(doc) {
@@ -4873,7 +5091,7 @@
     );
   }
 
-  // smilies.php — the emoticon reference, as a grid of code + image chips.
+  // smilies.php - the emoticon reference, as a grid of code + image chips.
   // Clicking one copies the code, which is the only thing anyone comes here for.
   function renderSmilies(doc) {
     const smilies = parseSmilies(doc);
@@ -4893,7 +5111,7 @@
         'div',
         {},
         el('h2', { class: 'cgx-page-title' }, `Smilies (${smilies.length})`),
-        el('p', { class: 'cgx-hint' }, 'Type the code into any post box — or click one here to copy it.'),
+        el('p', { class: 'cgx-hint' }, 'Type the code into any post box, or click one here to copy it.'),
         el(
           'section',
           { class: 'cgx-panel' },
@@ -4973,7 +5191,7 @@
           cards.map((c) =>
             el(
               'section',
-              { class: 'cgx-panel cgx-tag-card' },
+              { class: 'cgx-tag-card' },
               el('h3', {}, c.name ? `[${c.name}]` : c.syntax.slice(0, 20)),
               el('p', { class: 'cgx-hint' }, c.desc),
               el('code', { class: 'cgx-tag-syntax' }, c.example || c.syntax),
@@ -5179,11 +5397,11 @@
 
   // Colored usernames matter: clone the anchor's inner markup, never txt() it.
   // Donor stars and disabled markers ride as sibling <img>s straight after the
-  // anchor in legacy markup — carry them along (only whitespace may sit
+  // anchor in legacy markup - carry them along (only whitespace may sit
   // between; any other content ends the badge run).
   function userLink(a, cls) {
     if (!a) return null;
-    // Default is a plain inline link — NOT 'cgx-user', which is the topbar
+    // Default is a plain inline link - NOT 'cgx-user', which is the topbar
     // chip (display:flex) and turns the anchor block-level, dropping any
     // badge image onto its own line.
     const n = el('a', { class: cls || 'cgx-ulink', href: a.href });
@@ -5212,8 +5430,8 @@
   }
 
   // The legacy footer row "Search | View unread | Catch up" as buttons. These
-  // are three different things — View unread LISTS topics with unread posts,
-  // Catch up marks every post READ — so Catch up gets a confirm(): a tester
+  // are three different things - View unread LISTS topics with unread posts,
+  // Catch up marks every post READ - so Catch up gets a confirm(): a tester
   // clicked through expecting a list and lost their unread state.
   function forumActionLinks(doc) {
     const link = (re) =>
@@ -5373,7 +5591,7 @@
             const label = txt(c[0]);
             const miniPages = links.filter((x) => x !== a && /^\d+$/.test(txt(x)));
             const status = (r.querySelector('div[class*="locked"]')?.className.match(/(?:un)?lockednew|(?:un)?locked/) || ['unlocked'])[0];
-            // Legacy's own "New Posts" link — lands on the first unread post.
+            // Legacy's own "New Posts" link - lands on the first unread post.
             const newPosts = links.find((x) => /^new posts$/i.test(txt(x)));
             return {
               title: txt(a),
@@ -5395,7 +5613,7 @@
           .filter(Boolean)
       : [];
 
-    // Two calls, not one reused node — each renders its own chips (top and
+    // Two calls, not one reused node - each renders its own chips (top and
     // bottom of the listing, like legacy).
     const pager = () => (t ? pagerNavExcluding(doc, t) : null);
 
@@ -5469,7 +5687,7 @@
     );
   }
 
-  // ?action=viewunread — every topic with unread posts, across all forums.
+  // ?action=viewunread - every topic with unread posts, across all forums.
   function forumsUnread(doc) {
     const t = [...doc.querySelectorAll('table')].find(
       (x) => x.rows.length > 1 && /^Topic\s*Forum/i.test(txt(x.rows[0]))
@@ -5544,7 +5762,7 @@
     );
   }
 
-  // ?action=search — keyword search across every forum post. Results come
+  // ?action=search - keyword search across every forum post. Results come
   // back as Post | Topic | Forum | Posted by rows whose topic links land on
   // the matching post, 48 per page.
   function forumsSearch(doc) {
@@ -5563,7 +5781,7 @@
       searchBar = el('div', { class: 'cgx-toolbar' }, q, el('button', { class: 'cgx-btn primary', type: 'button', onclick: go }, 'Search'));
     }
     // The legacy caveat ("common words and words with less than N characters
-    // are ignored") — kept because N comes from the server, not us.
+    // are ignored") - kept because N comes from the server, not us.
     // Shortest matching cell = the description cell itself, not an ancestor
     // that also contains the heading and labels.
     const hint = (
@@ -5665,7 +5883,7 @@
         num: (headText.match(/#(\d+)/) || [])[1] || '',
         permalink: headLinks.find((a) => /^#\d+$/.test(txt(a)))?.href,
         // Quote/edit pages render their post previews without the header strip,
-        // so fall back to the profile link inside the post's own table —
+        // so fall back to the profile link inside the post's own table -
         // without an author there is no user id, and hidden users would show
         // up again on exactly the pages you went to in order to reply to them.
         userA: head?.querySelector('a[href*="userdetails"]') || postTable?.querySelector('a[href*="userdetails"]'),
@@ -5700,7 +5918,7 @@
     },
   };
 
-  // Numeric user id for a post — from the profile link, or the legacy
+  // Numeric user id for a post - from the profile link, or the legacy
   // `td.comment.userNNN` class the original hide-users script keyed on.
   function postUserId(p) {
     const m =
@@ -5739,7 +5957,7 @@
     return stub;
   }
 
-  // "Hidden users (N)" dropdown — the way to unhide someone whose posts you
+  // "Hidden users (N)" dropdown - the way to unhide someone whose posts you
   // can no longer find on screen. Renders as a header button by default, or as
   // a stat tile (for the forums-index stats grid) when asTile is set.
   function hiddenUsersMenu(asTile) {
@@ -5794,7 +6012,7 @@
   }
 
   function visiblePostCard(p, uid) {
-    // Compose-page previews have no header strip and often no avatar text —
+    // Compose-page previews have no header strip and often no avatar text -
     // collapse whatever's empty rather than rendering hollow chrome.
     const hasSide = p.avatar || p.userA || p.klass || p.stats.length;
     const hasHead = p.date || p.num || p.quote;
@@ -5849,8 +6067,8 @@
 
   /* ------------------------------ post editor kit ----------------------------- */
   // Everything that turns a legacy <textarea> into an editor lives here, so
-  // every box you can type a post into — quick reply, compose, torrent
-  // comment, PM, upload description — gets the same kit from one call to
+  // every box you can type a post into - quick reply, compose, torrent
+  // comment, PM, upload description - gets the same kit from one call to
   // armEditor().
 
   // Same-origin page fetch, parsed. Used to read the site's own smilie and
@@ -5876,7 +6094,7 @@
     });
   }
 
-  // A smilie code is short, unspaced, and always carries punctuation — ":)",
+  // A smilie code is short, unspaced, and always carries punctuation - ":)",
   // ":cool:", ":-D". The punctuation test is what keeps a sidebar cell reading
   // "Browse" beside an icon from being mistaken for one.
   const smilieCode = (s) => {
@@ -5918,7 +6136,7 @@
   }
   const loadSmilies = (cb) => cachedList('smilies', helpUrl('smilies', '/smilies.php'), parseSmilies, cb);
 
-  // tags.php is CG's own BBCode reference — one 4-row table per tag
+  // tags.php is CG's own BBCode reference - one 4-row table per tag
   // (Description / Syntax / Example / Result). Reading the toolbar's
   // site-specific codes out of it means the buttons are always exactly the
   // codes this site supports: video embeds, user/torrent/thread/imdb/search
@@ -5937,14 +6155,14 @@
       out.push({ name, syntax, desc: txt(cellFor('Description')), example: txt(cellFor('Example')) });
     }
     // [mediainfo] works in posts but tags.php doesn't document it, so it can't
-    // be parsed out — added by hand until the site starts listing it.
+    // be parsed out - added by hand until the site starts listing it.
     if (out.length && !seen.has('mediainfo')) {
       out.push({ name: 'mediainfo', syntax: '[mediainfo]MEDIAINFO DUMP[/mediainfo]', desc: 'Formats a MediaInfo dump', example: '' });
     }
     return out;
   }
   // Key is versioned: v0.24.0 added [mediainfo] to the parse, but everyone's
-  // 24h cache still held the old list — renaming the key refetches at once.
+  // 24h cache still held the old list - renaming the key refetches at once.
   const loadBbTags = (cb) => cachedList('bbtags2', helpUrl('tags', '/tags.php'), parseBbTags, cb);
   try {
     localStorage.removeItem('cgx:cache:bbtags');
@@ -6063,7 +6281,7 @@
     return s.replace(/\n/g, '<br>');
   }
 
-  // BBCode toolbar for the compose textarea — the useful core of WhutBBCode
+  // BBCode toolbar for the compose textarea - the useful core of WhutBBCode
   // (greasyfork 1024) without its settings/emoticons/update machinery.
   // Wraps the selection and keeps it selected so formatting can be stacked.
   function bbWrap(ta, pre, post) {
@@ -6095,21 +6313,21 @@
     { label: 'U', title: 'Underline', key: 'u', pre: '[u]', post: '[/u]' },
     { label: 'S', title: 'Strikethrough', key: 's', pre: '[s]', post: '[/s]' },
     null,
-    { label: 'Color', title: 'Text colour — edit the value', pre: '[color=#FC9E00]', post: '[/color]' },
-    { label: 'Size', title: 'Text size (1–7) — edit the value', pre: '[size=4]', post: '[/size]' },
+    { label: 'Color', title: 'Text colour, edit the value', pre: '[color=#FC9E00]', post: '[/color]' },
+    { label: 'Size', title: 'Text size (1-7), edit the value', pre: '[size=4]', post: '[/size]' },
     { label: 'Center', title: 'Centre text', pre: '[center]', post: '[/center]' },
     null,
-    { label: 'Link', title: 'Link — edit the URL', key: 'k', pre: '[url=https://]', post: '[/url]' },
+    { label: 'Link', title: 'Link, edit the URL', key: 'k', pre: '[url=https://]', post: '[/url]' },
     { label: 'Img', title: 'Image', pre: '[img]', post: '[/img]' },
     { label: 'Thumb', title: 'Image as click-to-expand thumbnail', pre: '[thumb=200]', post: '[/thumb]' },
     null,
-    { label: 'Quote', title: 'Quote — [quote=name] credits the author', pre: '[quote]', post: '[/quote]' },
+    { label: 'Quote', title: 'Quote, [quote=name] credits the author', pre: '[quote]', post: '[/quote]' },
     { label: 'Spoiler', title: 'Spoiler (revealed on hover)', pre: '[spoiler]', post: '[/spoiler]' },
     { label: 'Pre', title: 'Preformatted monospace text', pre: '[pre]', post: '[/pre]' },
     { label: 'List', title: 'Each selected line becomes a list item', list: true },
   ];
 
-  // Only shortcuts the browser actually delivers to the page — Cmd+Q/M/L
+  // Only shortcuts the browser actually delivers to the page - Cmd+Q/M/L
   // and friends are reserved by Chrome/macOS and never reach us.
 
   // Drop text in at the caret without wrapping anything (smilies, whole tag
@@ -6140,7 +6358,7 @@
       body.append(el('span', { class: 'cgx-bbmenu-note' }, 'Loading…'));
       load((list) => {
         body.textContent = '';
-        if (!list.length) body.append(el('span', { class: 'cgx-bbmenu-note' }, 'Nothing to show — the source page could not be read.'));
+        if (!list.length) body.append(el('span', { class: 'cgx-bbmenu-note' }, 'Nothing to show. The source page could not be read.'));
         else body.append(...build(list, () => (menu.open = false)));
       });
     });
@@ -6194,7 +6412,7 @@
     );
 
   // Expandable render-as-it-will-look panel under the box. Re-rendered on
-  // input while open only — closed, it costs nothing.
+  // input while open only - closed, it costs nothing.
   function previewPanel(ta) {
     const body = el('div', { class: 'cgx-embed cgx-preview-body' });
     const panel = el('details', { class: 'cgx-preview' }, el('summary', {}, 'Preview'), body);
@@ -6271,11 +6489,11 @@
     ta.parentNode.insertBefore(previewPanel(ta), ta.nextSibling);
   }
 
-  // Arm every textarea in a form — legacy compose pages have exactly one, but
+  // Arm every textarea in a form - legacy compose pages have exactly one, but
   // this keeps callers from having to find it.
   const armFormEditors = (form) => form && form.querySelectorAll('textarea').forEach(armEditor);
 
-  // ?action=reply / newtopic / edit — the compose page: reparented form +
+  // ?action=reply / newtopic / edit - the compose page: reparented form +
   // the "10 last posts, in reverse order" preview.
   function forumsCompose(doc) {
     const form = [...doc.forms].find((f) => f.querySelector('textarea'));
@@ -6304,7 +6522,7 @@
           el(
             'div',
             { class: 'cgx-forums-actions' },
-            // Same menu as the topic view — the quote page hides the same
+            // Same menu as the topic view - the quote page hides the same
             // users, so it needs the same way back out.
             hiddenUsersMenu(),
             topicid
@@ -6355,12 +6573,12 @@
   }
 
   // Replying redirects to "…&page=last#<postid>", but the browser can answer
-  // that from its cache with the copy it already had — the thread comes back
+  // that from its cache with the copy it already had - the thread comes back
   // without the post that was just made, and only a manual reload fixes it.
   // If the anchor we were sent to isn't on the page, fetch it again (once per
   // post id, so a genuinely missing/deleted post can't loop).
   function refetchIfPostMissing(posts) {
-    // Scoped to the "page=last" shape the post-reply redirect uses — a plain
+    // Scoped to the "page=last" shape the post-reply redirect uses - a plain
     // permalink into a thread can legitimately land on a page that doesn't
     // hold that post, and refetching there would achieve nothing.
     if (!/[?&]page=last\b/.test(location.search)) return false;
@@ -6426,7 +6644,7 @@
         'div',
         {},
         el('div', { class: 'cgx-panel-head cgx-forums-top' }, crumb, el('div', { class: 'cgx-forums-actions' }, hiddenUsersMenu(), buttons)),
-        // Pager top and bottom, like legacy — on long threads you shouldn't
+        // Pager top and bottom, like legacy - on long threads you shouldn't
         // have to scroll past 25 posts to change page.
         pagerNav(doc),
         posts.map(forumPostCard),
@@ -6473,7 +6691,7 @@
   // Page listings (notawiki.php, endoscope results) as rows rather than cards:
   // these are long, mostly-uniform inventories where you scan down one column
   // looking for a title, and the card grid made that harder than the plain
-  // table it replaced. The COCKS home page keeps its cards — a handful of
+  // table it replaced. The COCKS home page keeps its cards - a handful of
   // categories is exactly what a grid is good at.
   const cocksPageList = (pages) =>
     el(
@@ -6518,7 +6736,7 @@
     );
   }
 
-  /* cocks/index.php — COCKS home: banner, search, category directory, create form */
+  /* cocks/index.php - COCKS home: banner, search, category directory, create form */
 
   function renderCocksIndex(doc) {
     const outer = doc.querySelector('td.outer');
@@ -6543,7 +6761,7 @@
 
     const banner = outer.querySelector('img');
     const titleEl = [...outer.querySelectorAll('h1, h2, b')].find((n) => /organised collection/i.test(txt(n)));
-    // "Newest Page: X / Most recently edited: Y" is one <b> blob — take its
+    // "Newest Page: X / Most recently edited: Y" is one <b> blob - take its
     // showpage links in order rather than trusting the label markup.
     const freshHost = [...outer.querySelectorAll('b, p, div, td')].find(
       (n) => /newest page:/i.test(txt(n)) && n.querySelector('a[href*="showpage"]') && txt(n).trim().length < 200
@@ -6556,7 +6774,7 @@
 
     const searchRow = buildCocksSearch(doc);
 
-    // Category directory — 2-col leaf tables of [link | description]
+    // Category directory - 2-col leaf tables of [link | description]
     const catTables = [...outer.querySelectorAll('table')].filter(
       (t) => !t.querySelector('table') && t.rows.length >= 2 && [...t.rows].every((r) => r.cells.length === 2 && r.cells[0].querySelector('a'))
     );
@@ -6575,7 +6793,7 @@
         })
       );
 
-    // Create new page — legacy addpage.php form (select + submit)
+    // Create new page - legacy addpage.php form (select + submit)
     const cForm = [...doc.forms].find((f) => (f.getAttribute('action') || '').includes('addpage'));
     const howTo = [...outer.querySelectorAll('a')].find((a) => /how do i create/i.test(txt(a)));
     const createRow = cForm
@@ -6617,7 +6835,7 @@
     );
   }
 
-  /* cocks/addpage.php — the step-1 "Create New Fanpage/Guide/Review" forms the
+  /* cocks/addpage.php - the step-1 "Create New Fanpage/Guide/Review" forms the
      index dropdown POSTs to. A plain GET of the URL answers "No" (no form),
      which throws here and falls back to legacy. */
 
@@ -6670,10 +6888,10 @@
     );
   }
 
-  /* cocks/notawiki.php — the page listings (All pages / Projects / Fan Pages /
+  /* cocks/notawiki.php - the page listings (All pages / Projects / Fan Pages /
      Reviews / Guides / Help and Site Info are all this route with ?type=) */
 
-  /* cocks/endoscope.php — search results: Page|Description|Curator|Page
+  /* cocks/endoscope.php - search results: Page|Description|Curator|Page
      Type|Last edit (columns mapped by header, same card grid as notawiki). */
   function renderCocksScope(doc) {
     const outer = doc.querySelector('td.outer') || doc.body;
@@ -6722,7 +6940,7 @@
         buildCocksSearch(doc),
         pages.length
           ? el('section', { class: 'cgx-panel' }, cocksPageList(pages))
-          : el('section', { class: 'cgx-panel' }, el('p', { class: 'cgx-hint' }, 'Nothing found — the endoscope came back clean.'))
+          : el('section', { class: 'cgx-panel' }, el('p', { class: 'cgx-hint' }, 'Nothing found. The endoscope came back clean.'))
       )
     );
   }
@@ -6741,7 +6959,7 @@
       ? [...listTable.rows[0].querySelectorAll('a')].map((a) => ({ label: txt(a).trim(), href: a.href }))
       : [];
     // Column set varies: typed lists are Title|Description|Curator|Last Edit,
-    // "All pages" adds a Type column — map by header text, not position.
+    // "All pages" adds a Type column - map by header text, not position.
     const headCells = listTable ? [...listTable.rows[0].cells].map((c) => txt(c).trim().toLowerCase()) : [];
     const col = (name) => headCells.findIndex((h) => h.startsWith(name));
     const iDesc = col('description');
@@ -6842,9 +7060,9 @@
     );
   }
 
-  /* cocks/showpage.php — fan pages. The platform chrome (nav, title, author,
+  /* cocks/showpage.php - fan pages. The platform chrome (nav, title, author,
      subscribe, totals, section jumps) is rebuilt natively; the user-authored
-     body — arbitrary HTML — is embedded as-is. */
+     body - arbitrary HTML - is embedded as-is. */
 
   function renderCocksPage(doc) {
     const outer = doc.querySelector('td.outer');
@@ -6867,7 +7085,7 @@
     const clone = bodyHost.cloneNode(true);
     [...clone.querySelectorAll('a')].filter(isSubLink).forEach((a) => a.remove());
     // The legacy page repeats its [COCKS Home] … nav at the bottom of the
-    // body — we already render it as chips up top, so drop the copy.
+    // body - we already render it as chips up top, so drop the copy.
     [...clone.querySelectorAll('a')]
       .filter((a) => /^\[\s*(COCKS Home|All pages|Projects|Fan Pages|Reviews|Guides|Help and Site Info)\s*\]$/i.test(txt(a).trim()))
       .forEach((a) => a.remove());
@@ -6905,7 +7123,7 @@
 
     // Cover art shrinks to 35×50 thumbnails; the zoom modal from legacyEmbed
     // handles the click-to-expand. "Cover" = any large image sitting in a
-    // table row that links to a torrent — standalone banners/art are left alone.
+    // table row that links to a torrent - standalone banners/art are left alone.
     const bodyEmbed = legacyEmbed(clone);
     bodyEmbed.querySelectorAll('img').forEach((img) => {
       const arm = () => {
@@ -6947,7 +7165,7 @@
       el('section', { class: 'cgx-panel cgx-cocks-body' }, bodyEmbed)
     );
 
-    // Fragment links must resolve inside OUR copy — the browser would
+    // Fragment links must resolve inside OUR copy - the browser would
     // otherwise match the identical anchor in the hidden legacy DOM and
     // scroll nowhere.
     page.addEventListener('click', (e) => {
@@ -6965,7 +7183,7 @@
     renderShell(doc, page);
   }
 
-  /* topten.php — six user leaderboards (also serves the Top 100/250 variants) */
+  /* topten.php - six user leaderboards (also serves the Top 100/250 variants) */
 
   function renderTopTen(doc) {
     const me = parseUserBar(doc)?.name || null;
@@ -7160,7 +7378,7 @@
       .cgx-brand::after { content: ''; flex: none; display: inline-block; width: 20px; height: 20px; margin-left: 6px; vertical-align: middle; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f07a1c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7.5c-5-2-9 1-9 6s4 8 9 6.5c5 1.5 9-1.5 9-6.5s-4-8-9-6M12 7.5c0-2 .8-3.5 2.5-4.5M8 11.5l1.5 2h-3zM16 11.5l1.5 2h-3zM8 16.5l2 1 2-1 2 1 2-1'/%3E%3C/svg%3E") center / contain no-repeat; }
       .cgx-spooky { position: fixed; inset: 0; z-index: 9; pointer-events: none; overflow: hidden; }
       .cgx-spooky .web { position: absolute; width: 190px; color: rgba(241, 233, 220, 0.16); }
-      .cgx-spooky .web.tr { top: var(--topbar-h); right: 0; transform: scaleX(-1); }
+      .cgx-spooky .web.tr { top: 76px; right: 0; transform: scaleX(-1); }
       .cgx-spooky .web.bl { bottom: 0; left: 0; transform: scaleY(-1); width: 150px; }
       .cgx-spooky .bat { position: absolute; left: -60px; width: 34px; color: #6e5676; opacity: 0.9; }
       .cgx-spooky .bat svg { animation: cgx-flap 0.25s ease-in-out infinite alternate; transform-origin: center; }
@@ -7188,6 +7406,7 @@
     style.textContent = `
       /* Native widgets + main scrollbar follow the scheme (only injected on redux pages) */
       html { color-scheme: ${theme.scheme}; scrollbar-color: ${theme.sbThumb} ${theme.sbTrack}; }
+      body { margin: 0 !important; }
       body > :not(#cg-redux-root) { display: none !important; }
       #cg-redux-root {
         --bg: ${theme.bg}; --panel: ${theme.panel}; --panel-2: ${theme.panel2};
@@ -7203,18 +7422,17 @@
         --sink: ${theme.sink}; --backdrop: ${theme.backdrop};
         --shadow: ${theme.shadow}; --shadow-lg: ${theme.shadowLg};
         --radius: 3px;
-        /* Measured from the live topbar (armTopbarHeight) — it grows a row when
-           the window is narrow, and the sidebar's sticky offset must follow. */
-        --topbar-h: 63px;
+        --fs-s: 12.5px; --fs-m: 14px; --fs-l: 17px; --fs-xl: 22px;
+        --float: 12px; --content-w: 1160px; --side-w: 232px; --side-space: calc(var(--side-w) + var(--float));
         /* The same mark again, pre-tinted and spinning under its own SMIL
-           clock — background images can't be animated from CSS, so the
+           clock - background images can't be animated from CSS, so the
            rotation has to live inside the SVG. Used as the placeholder behind
            every still-loading image. */
         --spinner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='${theme.accent.replace('#', '%23')}'%3E%3CanimateTransform attributeName='transform' type='rotate' from='0 50 50' to='360 50 50' dur='1.6s' repeatCount='indefinite'/%3E%3Ccircle cx='50' cy='50' r='11'/%3E%3Cpath d='M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z'/%3E%3Cpath d='M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z' transform='rotate(120 50 50)'/%3E%3Cpath d='M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z' transform='rotate(240 50 50)'/%3E%3C/g%3E%3C/svg%3E");
         /* Same trefoil as radMark(), as a mask so plain CSS can stamp it anywhere */
         --trefoil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='black'%3E%3Ccircle cx='50' cy='50' r='11'/%3E%3Cpath d='M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z'/%3E%3Cpath d='M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z' transform='rotate(120 50 50)'/%3E%3Cpath d='M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z' transform='rotate(240 50 50)'/%3E%3C/g%3E%3C/svg%3E");
-        position: relative; isolation: isolate; min-height: 100vh; background: var(--bg); color: var(--text);
-        font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        position: relative; isolation: isolate; box-sizing: border-box; min-height: 100vh; padding-top: var(--float); background: var(--bg); color: var(--text);
+        font: var(--fs-m)/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         zoom: 1.1; /* Max prefers the 110%-browser-zoom sizing */
       }
       /* CG's original 6x6 diagonal-stripe tile (/pic/bg.png), re-tinted per scheme */
@@ -7226,8 +7444,8 @@
       #cg-redux-root a:hover { color: var(--accent); }
       #cg-redux-root ::selection { background: var(--accent); color: var(--on-accent); }
       /* Accent trefoil bullet on panel + sidebar headings (collapsible summaries
-         keep their ▸/▾ caret instead — it signals open/closed state) */
-      .cgx-panel > h3::before, .cgx-panel-head > h3::before, .cgx-side-section h3::before {
+         keep their ▸/▾ caret instead - it signals open/closed state) */
+      .cgx-panel > h3::before, .cgx-panel-head > h3::before, .cgx-side-toggle::before {
         content: ''; display: inline-block; width: 10px; height: 10px;
         margin-right: 7px; background: var(--accent);
         -webkit-mask: var(--trefoil) center / contain no-repeat;
@@ -7235,9 +7453,14 @@
       }
 
       .cgx-topbar {
-        display: flex; align-items: center; gap: 28px; padding: 14px 28px;
-        background: var(--panel); border-bottom: 1px solid var(--line-hard); position: sticky; top: 0; z-index: 10;
+        display: flex; align-items: center; flex-wrap: wrap; gap: 4px 28px; padding: 12px 16px;
+        box-sizing: border-box; width: calc(100% - var(--float) * 2); max-width: var(--content-w);
+        margin: 0 auto; position: sticky; top: var(--float); z-index: 10;
+        background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+        transition: transform 0.22s ease;
       }
+      #cg-redux-root.bar-hidden .cgx-topbar { transform: translateY(calc(-100% - var(--float) * 3)); }
+      @media (prefers-reduced-motion: reduce) { .cgx-topbar, .cgx-sidebar, .cgx-column, .cgx-fold, .cgx-nav-toggle .cgx-icon { transition: none !important; } }
       .cgx-brand { display: flex; align-items: center; font-weight: 800; letter-spacing: 1px; font-size: 18px; color: var(--text) !important; }
       .cgx-brand span { color: var(--accent); }
       .cgx-rad { color: var(--accent); display: inline-flex; }
@@ -7247,51 +7470,72 @@
       .cgx-brand:hover .cgx-rad svg { transform: rotate(120deg); }
 
       .cgx-body { display: flex; align-items: flex-start; }
+      /* Mirrors the sidebar's width on the right, as far as there is room, so
+         the content is centred on the window and stays put on toggle */
+      .cgx-column {
+        flex: 1; min-width: 0; box-sizing: border-box;
+        padding-right: clamp(0px, 100% - var(--side-space) - var(--content-w) - var(--float) * 2, var(--side-space));
+        transition: padding-right 0.22s ease;
+      }
+      #cg-redux-root.nav-closed .cgx-column { padding-right: 0; }
       .cgx-sidebar {
-        width: 232px; flex: none; box-sizing: border-box;
-        /* 100vh is inflated by the root's zoom: 1.1, so divide it back out —
+        width: var(--side-w); flex: none; box-sizing: border-box;
+        /* 100vh is inflated by the root's zoom: 1.1, so divide it back out -
            otherwise the sidebar's bottom (and its scrollbar end) sits below the
-           viewport and the page has to be scrolled to reach it.
-           --topbar-h is measured live: a hardcoded 63px overshoots whenever the
-           topbar wraps to two rows (narrow window, long username, big stats),
-           which pushed the sidebar's last section off screen with no way to
-           scroll to it. */
-        position: sticky; top: var(--topbar-h); max-height: calc(100vh / 1.1 - var(--topbar-h)); overflow-y: auto;
-        padding: 20px 16px 30px; border-right: 1px solid var(--line-soft);
+           viewport and the page has to be scrolled to reach it. */
+        position: sticky; top: var(--float); max-height: calc(100vh / 1.1 - var(--float) * 2); overflow-y: auto;
+        margin: 0 0 var(--float) var(--float); padding: 14px 16px 20px;
+        background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); box-shadow: var(--shadow);
         transition: margin-left 0.22s ease, opacity 0.22s ease;
         scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
       }
-      #cg-redux-root.nav-closed .cgx-sidebar { margin-left: -232px; opacity: 0; pointer-events: none; }
-      .cgx-side-section { display: flex; flex-direction: column; gap: 1px; }
-      .cgx-side-section + .cgx-side-section { border-top: 1px solid var(--accent); margin-top: 14px; padding-top: 14px; }
-      .cgx-side-section h3 {
-        font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px;
-        color: var(--muted); margin: 0 0 5px 10px; font-weight: 700;
+      .cgx-nav-toggle .cgx-icon { transition: transform 0.22s ease; }
+      #cg-redux-root.nav-closed .cgx-nav-toggle .cgx-icon { transform: rotate(180deg); }
+      #cg-redux-root.nav-closed .cgx-sidebar { margin-left: calc(var(--side-w) * -1); opacity: 0; pointer-events: none; }
+      .cgx-fold {
+        display: grid; grid-template-rows: 1fr; grid-template-columns: minmax(0, 1fr);
+        transition: grid-template-rows 0.22s ease, opacity 0.22s ease, visibility 0.22s;
       }
-      .cgx-side-link { display: block; padding: 3px 10px; border-radius: var(--radius); color: var(--muted) !important; font-size: 13.5px; }
-      .cgx-side-link:hover { color: var(--text) !important; background: var(--panel); }
-      .cgx-side-link.active { color: var(--accent) !important; background: var(--panel); font-weight: 600; }
+      .closed > .cgx-fold { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+      .cgx-fold > * { min-height: 0; overflow: hidden; }
+      .cgx-side-items { display: flex; flex-direction: column; gap: 1px; }
+      .cgx-side-items::before { content: ''; flex: none; height: 4px; }
+      .cgx-side-items > * { flex: none; }
+      .cgx-side-title {
+        display: flex; align-items: center; gap: 9px; margin: 0; padding: 0 10px; color: var(--text);
+        font-size: var(--fs-l); font-weight: 800; line-height: 30px; text-transform: uppercase; letter-spacing: 1px;
+      }
+      .cgx-side-title + .cgx-side-section, .cgx-side-section + .cgx-side-section { border-top: 1px solid var(--accent); margin-top: 14px; padding-top: 14px; }
+      .cgx-side-section h3 { margin: 0; }
+      .cgx-side-toggle {
+        display: block; width: 100%; padding: 0 10px; background: none; border: 0; cursor: pointer; text-align: left;
+        font-family: inherit; font-size: var(--fs-s); font-weight: 700; line-height: 1.5; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted);
+      }
+      .cgx-side-toggle:hover { color: var(--text); }
+      .cgx-side-link { display: block; padding: 3px 10px; border-radius: var(--radius); color: var(--muted) !important; font-size: var(--fs-m); }
+      .cgx-side-link:hover { color: var(--text) !important; background: var(--panel-2); }
+      .cgx-side-link.active { color: var(--accent) !important; background: var(--panel-2); font-weight: 600; }
       .cgx-side-search, .cgx-side-select {
-        background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius);
-        color: var(--text); padding: 7px 10px; font-size: 13px; margin-bottom: 6px; outline: none;
+        background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: var(--radius);
+        color: var(--text); padding: 7px 10px; font-size: var(--fs-m); margin-bottom: 6px; outline: none;
       }
       .cgx-side-search:focus { border-color: var(--accent); }
-      .cgx-user { margin-left: auto; display: flex; align-items: center; gap: 7px; min-width: 0; }
+      .cgx-user { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 7px; min-width: 0; }
       .cgx-stat {
         display: inline-flex; align-items: center; gap: 5px; background: none; border: 0;
-        padding: 4px 8px; font-size: 13px; color: var(--muted) !important; white-space: nowrap;
+        padding: 4px 8px; font-size: var(--fs-s); color: var(--muted) !important; white-space: nowrap;
       }
       a.cgx-stat:hover, a.cgx-stat:hover .val, .cgx-gear:hover { color: var(--accent) !important; }
-      .cgx-stat .lbl { font-size: 12px; }
+      .cgx-stat .lbl { font-size: var(--fs-s); }
       .cgx-stat .val { color: var(--text); font-weight: 600; }
       .cgx-stat.good .val { color: var(--green); }
       .cgx-stat.bad .val { color: var(--red); }
-      .cgx-stat .up { color: var(--green); font-size: 12px; }
-      .cgx-stat .down { color: var(--red); font-size: 12px; }
+      .cgx-stat .up { color: var(--green); font-size: var(--fs-s); }
+      .cgx-stat .down { color: var(--red); font-size: var(--fs-s); }
       .cgx-user-name { color: var(--text); font-weight: 700; }
-      .cgx-user-class { color: var(--muted); font-size: 12px; }
-      .cgx-pm-badge { background: var(--accent); color: var(--on-accent); border-radius: var(--radius); padding: 0 7px; font-size: 11.5px; font-weight: 700; }
-      .cgx-logout { font-size: 13.5px; }
+      .cgx-user-class { color: var(--muted); font-size: var(--fs-s); }
+      .cgx-pm-badge { background: var(--accent); color: var(--on-accent); border-radius: var(--radius); padding: 0 7px; font-size: var(--fs-s); font-weight: 700; }
+      .cgx-logout { font-size: var(--fs-m); }
       .cgx-icon { display: inline-flex; }
       .cgx-icon svg { width: 16px; height: 16px; display: block; }
       .cgx-mail { display: inline-flex; color: var(--muted); }
@@ -7299,27 +7543,14 @@
       .cgx-mail.unread { color: var(--accent); }
       a.cgx-pm:hover .cgx-mail { color: var(--accent); }
 
-      .cgx-theme-menu { position: relative; flex: none; }
-      .cgx-theme-menu summary { list-style: none; cursor: pointer; }
-      .cgx-theme-menu summary::-webkit-details-marker { display: none; }
-      /* .cgx-stat pill dimensions; the glyph's line box is pinned to the
-         pills' 12px-text line height (18px) so the row stays uniform */
-      .cgx-theme-menu summary { font-size: 14px; line-height: 18px; }
-      .cgx-theme-menu[open] summary, .cgx-theme-menu summary:hover { color: var(--accent) !important; }
-      .cgx-theme-list {
-        position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 172px;
-        display: flex; flex-direction: column; gap: 2px;
-        background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius);
-        padding: 6px; box-shadow: var(--shadow-lg);
-      }
-      .cgx-theme-opt {
-        display: flex; align-items: center; gap: 9px; width: 100%; text-align: left;
-        background: none; border: 0; border-radius: var(--radius); color: var(--text);
-        padding: 6px 9px; font: inherit; font-size: 13px; cursor: pointer;
-      }
-      .cgx-theme-opt:hover { background: var(--hover); }
-      .cgx-theme-opt.on { color: var(--accent); font-weight: 600; }
-      .cgx-theme-opt .sw { width: 14px; height: 14px; border-radius: 50%; border: 2px solid; flex: none; }
+      .cgx-theme-list { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 16px; }
+      .cgx-theme-opt { position: relative; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; color: var(--muted); font-size: var(--fs-m); }
+      .cgx-theme-opt input { position: absolute; opacity: 0; pointer-events: none; }
+      .cgx-theme-opt:hover { color: var(--text); }
+      .cgx-theme-opt:has(:checked) { color: var(--accent); font-weight: 600; }
+      .cgx-theme-opt:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius); }
+      .cgx-theme-opt .sw { display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%; border: 2px solid; flex: none; }
+      .cgx-theme-opt :checked + .sw::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 
       /* Settings gear: a .cgx-stat pill that happens to be a <button>, SVG
          icon sized to sit in the pills' 18px line box */
@@ -7330,13 +7561,14 @@
         width: min(460px, 92vw); background: var(--panel); border: 1px solid var(--line-strong);
         border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 20px 24px;
       }
-      .cgx-set-panel h2 { margin: 0 0 8px; font-size: 17px; }
+      .cgx-set-panel h2 { margin: 0 0 8px; font-size: var(--fs-l); }
+      .cgx-set-panel .cgx-set-theme { cursor: default; }
       .cgx-set-row {
         display: flex; align-items: center; justify-content: space-between; gap: 18px;
         padding: 11px 0; border-top: 1px solid var(--line-soft); cursor: pointer;
       }
-      .cgx-set-text .name { display: block; font-weight: 600; font-size: 13.5px; }
-      .cgx-set-text .hint, .cgx-set-foot .hint { display: block; color: var(--muted); font-size: 13px; }
+      .cgx-set-text .name { display: block; font-weight: 600; font-size: var(--fs-m); }
+      .cgx-set-text .hint, .cgx-set-foot .hint { display: block; color: var(--muted); font-size: var(--fs-s); }
       .cgx-switch { position: relative; flex: none; width: 34px; height: 20px; }
       .cgx-switch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
       .cgx-switch .knob {
@@ -7356,19 +7588,19 @@
       /* flex:1 + min-width:0 keeps the column at full available width regardless
          of content, so opening/closing wide sections can't reflow the layout;
          anything wider scrolls inside its own wrapper instead. */
-      .cgx-main { flex: 1; min-width: 0; max-width: 1100px; margin: 0 auto; padding: 24px 20px 80px; }
+      .cgx-main { max-width: var(--content-w); margin: 0 auto; padding: var(--float) var(--float) 80px; }
 
       .cgx-toolbar { display: flex; gap: 10px; margin-bottom: 14px; }
       .cgx-search {
         flex: 1; background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius);
-        color: var(--text); padding: 10px 14px; font-size: 15px; outline: none;
+        color: var(--text); padding: 10px 14px; font-size: var(--fs-m); outline: none;
       }
       .cgx-search:focus { border-color: var(--accent); }
 
       .cgx-btn {
         display: inline-flex; align-items: center; justify-content: center; gap: 6px;
         background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: var(--radius);
-        color: var(--text) !important; padding: 8px 14px; font-size: 14px; cursor: pointer;
+        color: var(--text) !important; padding: 8px 14px; font-size: var(--fs-m); cursor: pointer;
       }
       .cgx-btn:hover { border-color: var(--accent); }
       .cgx-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent) !important; font-weight: 600; }
@@ -7381,7 +7613,7 @@
       .cgx-filter-count {
         position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 2;
         background: var(--accent); border: 0; border-radius: var(--radius); color: var(--on-accent);
-        font-size: 12px; font-weight: 600; padding: 3px 10px; cursor: pointer; white-space: nowrap;
+        font-size: var(--fs-s); font-weight: 600; padding: 3px 10px; cursor: pointer; white-space: nowrap;
       }
       .cgx-search-panel {
         display: none; position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 40;
@@ -7394,34 +7626,34 @@
       .cgx-search-panel .cgx-chip-row { padding: 12px 0; border-top: 1px solid var(--hair); }
       .cgx-search-panel .cgx-chip-row:first-child { border-top: 0; }
       .cgx-sp-title { display: flex; justify-content: space-between; align-items: center; }
-      .cgx-sp-clear { background: none; border: 0; color: var(--muted); font-size: 12px; cursor: pointer; padding: 0; }
+      .cgx-sp-clear { background: none; border: 0; color: var(--muted); font-size: var(--fs-s); cursor: pointer; padding: 0; }
       .cgx-sp-clear:hover { color: var(--red); }
       .cgx-sp-recent {
         display: flex; align-items: center; gap: 9px; width: 100%; text-align: left;
         background: none; border: 0; border-radius: var(--radius); color: var(--text);
-        padding: 6px 8px; font-size: 13.5px; cursor: pointer;
+        padding: 6px 8px; font-size: var(--fs-m); cursor: pointer;
       }
       .cgx-sp-recent:hover { background: var(--panel-2); }
       .cgx-sp-recent .ic { color: var(--muted); }
       .cgx-sp-foot {
         display: flex; gap: 16px; padding-top: 10px; border-top: 1px solid var(--hair);
-        color: var(--muted); font-size: 12.5px;
+        color: var(--muted); font-size: var(--fs-s);
       }
       .cgx-kbd {
         background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: var(--radius);
-        padding: 0 5px; font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        padding: 0 5px; font-size: var(--fs-s); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       }
 
       .cgx-chips { display: flex; flex-direction: column; gap: 16px; margin-bottom: 22px; }
       .cgx-chip-row { display: flex; flex-direction: column; gap: 7px; }
       .cgx-chip-set { display: flex; flex-wrap: wrap; gap: 6px; }
       .cgx-chip-label {
-        font-size: 12px; font-weight: 600; color: var(--muted);
+        font-size: var(--fs-s); font-weight: 600; color: var(--muted);
         text-transform: uppercase; letter-spacing: 0.08em;
       }
       .cgx-toolbar .cgx-chip {
         flex: 0 0 auto; align-self: center; white-space: nowrap;
-        font-size: 12.5px; padding: 4px 10px;
+        font-size: var(--fs-s); padding: 4px 10px;
       }
       .cgx-sortbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin: 28px 0 12px; }
       .cgx-sortbar .cgx-chip-label { margin-right: 4px; }
@@ -7435,12 +7667,12 @@
       .cgx-cat-link:hover .cgx-cat { filter: brightness(1.25); }
       .cgx-chip {
         background: var(--panel); border: 1px solid var(--line-strong); color: var(--muted);
-        border-radius: var(--radius); padding: 4px 12px; font-size: 13.5px; cursor: pointer;
+        border-radius: var(--radius); padding: 4px 12px; font-size: var(--fs-m); cursor: pointer;
       }
       .cgx-chip:hover { color: var(--text); border-color: var(--muted); }
       .cgx-chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 
-      .cgx-hero { background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 18px; margin-bottom: 22px; box-shadow: var(--shadow); }
+      .cgx-hero { background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 18px; margin-bottom: var(--float); box-shadow: var(--shadow); }
       .cgx-hero.has-backdrop { background-size: cover; background-position: center 25%; border-color: var(--line); }
       .cgx-hero.has-backdrop .cgx-hero-synopsis { opacity: 1; }
       .cgx-hero-inner { display: flex; gap: 20px; }
@@ -7466,21 +7698,21 @@
       .cgx-modal > .cgx-rad { position: absolute; color: var(--accent); }
       /* .spin in the selector: the generic 16px .cgx-rad.spin rule sits later
          in this sheet and ties a plain .cgx-modal > .cgx-rad svg on
-         specificity — same reason .cgx-posterbox spells it out */
+         specificity - same reason .cgx-posterbox spells it out */
       .cgx-modal > .cgx-rad.spin svg { width: 34px; height: 34px; }
       .cgx-modal.loaded > .cgx-rad { display: none; }
       .cgx-hero-body { min-width: 0; flex: 1; }
       .cgx-hero-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-      .cgx-hero-title h2 { margin: 0; font-size: 22px; }
-      .cgx-hero-year { color: var(--muted); font-size: 15px; }
+      .cgx-hero-title h2 { margin: 0; font-size: var(--fs-xl); }
+      .cgx-hero-year { color: var(--muted); font-size: var(--fs-l); }
       /* Letterboxd-green so it can't be mistaken for the orange bookmark/bonus pills */
-      .cgx-hero-rating { color: #00e054; font-weight: 700; font-size: 13px; }
-      .cgx-hero-line { margin-top: 6px; font-size: 13.5px; }
+      .cgx-hero-rating { color: #00e054; font-weight: 700; font-size: var(--fs-s); }
+      .cgx-hero-line { margin-top: 6px; font-size: var(--fs-m); }
       .cgx-hero-line .lbl { color: var(--muted); }
-      .cgx-hero-line.muted { color: var(--muted); font-size: 13.5px; }
-      .cgx-hero-synopsis { color: var(--text); opacity: 0.9; font-size: 13.5px; margin: 10px 0 0; max-width: 75ch; }
+      .cgx-hero-line.muted { color: var(--muted); font-size: var(--fs-m); }
+      .cgx-hero-synopsis { color: var(--text); opacity: 0.9; font-size: var(--fs-m); margin: 10px 0 0; max-width: 75ch; }
       .cgx-hero-links { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
-      .cgx-hero-loading { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+      .cgx-hero-loading { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-s); }
       .cgx-rad.spin svg { width: 16px; height: 16px; animation: cgx-spin 1.6s linear infinite; }
       @keyframes cgx-spin { to { transform: rotate(360deg); } }
       /* In-flight images (armImageSpinners). min-height gives the mark somewhere
@@ -7492,37 +7724,37 @@
         border-radius: var(--radius);
       }
 
-      .cgx-profile-grid { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; margin: 12px 0 0; font-size: 13.5px; }
+      .cgx-profile-grid { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; margin: 12px 0 0; font-size: var(--fs-m); }
       .cgx-profile-grid dt { color: var(--muted); }
       .cgx-profile-grid dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
       .cgx-inline-img { max-height: 16px; vertical-align: middle; }
 
-      .cgx-panel { background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
-      .cgx-panel h3 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); }
+      .cgx-panel { background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 14px 16px; margin-bottom: var(--float); box-shadow: var(--shadow); }
+      .cgx-panel h3 { margin: 0 0 10px; font-size: var(--fs-s); text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); }
       .cgx-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
       .cgx-hero .cgx-detail-title-wrap {
         border-bottom: 1px solid var(--hair);
         padding-bottom: 12px; margin-bottom: 12px;
       }
       .cgx-detail-title-wrap { min-width: 0; }
-      .cgx-detail-file { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--text); opacity: 0.85; margin-top: 5px; word-break: break-all; }
-      .cgx-detail-added { color: var(--muted); font-size: 13px; margin-top: 2px; }
+      .cgx-detail-file { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-s); color: var(--text); opacity: 0.85; margin-top: 5px; word-break: break-all; }
+      .cgx-detail-added { color: var(--muted); font-size: var(--fs-s); margin-top: 2px; }
       .cgx-detail-size { color: var(--text); margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--line-strong); }
-      .cgx-detail-tagline { color: var(--muted); font-size: 13px; font-style: italic; margin-top: 4px; }
+      .cgx-detail-tagline { color: var(--muted); font-size: var(--fs-s); font-style: italic; margin-top: 4px; }
       .cgx-ihave { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-      .cgx-ihave-note { color: var(--muted); font-size: 13px; }
+      .cgx-ihave-note { color: var(--muted); font-size: var(--fs-s); }
       .cgx-ihave input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; }
-      .cgx-ihave .cgx-btn { padding: 2px 12px; font-size: 13px; }
+      .cgx-ihave .cgx-btn { padding: 2px 12px; font-size: var(--fs-s); }
       .cgx-name-link { color: var(--text) !important; border-bottom: 1px dotted var(--line-strong); }
       .cgx-name-link:hover { color: var(--accent) !important; border-bottom-color: var(--accent); }
       .cgx-badge.dupes { cursor: pointer; }
       .cgx-dupes-panel h3 { margin-top: 0; }
-      .cgx-empty { color: var(--muted); font-size: 13px; }
+      .cgx-empty { color: var(--muted); font-size: var(--fs-m); }
 
       /* landing page */
-      .cgx-index-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+      .cgx-index-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--float); align-items: start; }
       @media (max-width: 900px) { .cgx-index-grid { grid-template-columns: 1fr; } }
-      .cgx-index-side { display: flex; flex-direction: column; gap: 14px; }
+      .cgx-index-side { display: flex; flex-direction: column; gap: var(--float); }
       .cgx-index-side .cgx-panel { margin-bottom: 0; }
       .cgx-news { position: relative; padding-left: 30px; }
       .cgx-news::before { content: ''; position: absolute; left: 9px; top: 8px; bottom: 8px; width: 2px; background: var(--line); }
@@ -7530,28 +7762,31 @@
       .cgx-news-item:last-child { margin-bottom: 4px; }
       .cgx-news-marker { position: absolute; left: -30px; top: 1px; background: var(--panel); padding: 3px 0; }
       .cgx-news-marker svg { width: 17px; height: 17px; }
-      .cgx-news-head h4 { display: inline; margin: 0; font-size: 16px; }
-      .cgx-news-meta { color: var(--muted); font-size: 13px; margin-left: 8px; }
-      .cgx-news-body { margin-top: 6px; font-size: 14px; }
+      .cgx-news-head h4 { display: inline; margin: 0; font-size: var(--fs-l); }
+      .cgx-news-meta { color: var(--muted); font-size: var(--fs-s); margin-left: 8px; }
+      .cgx-news-toggle { display: inline; padding: 0; background: none; border: 0; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+      .cgx-news-toggle:hover { color: var(--accent); }
+      .cgx-news-body { font-size: var(--fs-m); }
+      .cgx-news-body::before { content: ''; display: block; height: 6px; }
       .cgx-poll-q { font-weight: 600; margin: 0 0 12px; }
-      .cgx-poll-choices { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+      .cgx-poll-choices { display: flex; flex-direction: column; margin-bottom: 12px; }
       .cgx-poll-choice {
-        display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; cursor: pointer;
-        background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius);
-        font-size: 13.5px; line-height: 18px; transition: border-color 0.15s ease;
+        display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; cursor: pointer;
+        border-bottom: 1px solid var(--line); font-size: var(--fs-m); line-height: 18px;
       }
-      .cgx-poll-choice:hover, .cgx-poll-choice:has(input:checked) { border-color: var(--accent); }
+      .cgx-poll-choice:hover, .cgx-poll-choice:has(input:checked) { color: var(--accent-2); }
+      .cgx-poll-choice:last-child { border-bottom: 0; }
       .cgx-poll-choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
       .cgx-poll-choice input { flex: none; width: 16px; height: 16px; margin: 1px 0; accent-color: var(--accent); outline: none; }
       .cgx-poll-choice span { min-width: 0; overflow-wrap: anywhere; }
-      .cgx-poll-choice.blank { margin-top: 6px; background: transparent; color: var(--muted); }
+      .cgx-poll-choice.blank:not(:hover, :has(input:checked)) { color: var(--muted); }
       .cgx-poll-form .cgx-btn { width: 100%; }
       .cgx-poll-opt { margin-bottom: 10px; }
-      .cgx-poll-labels { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; margin-bottom: 3px; }
+      .cgx-poll-labels { display: flex; justify-content: space-between; gap: 10px; font-size: var(--fs-m); margin-bottom: 3px; }
       .cgx-poll-labels .pct { color: var(--muted); flex: none; }
       .cgx-poll-track { height: 8px; background: var(--hover); border-radius: var(--radius); overflow: hidden; }
-      .cgx-poll-bar { height: 100%; width: 0; border-radius: var(--radius); background: linear-gradient(to right, var(--accent), var(--accent-2)); transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
-      .cgx-poll-foot { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); font-size: 13px; margin-top: 12px; }
+      .cgx-poll-bar { height: 100%; width: 0; border-radius: var(--radius); background: var(--accent); transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+      .cgx-poll-foot { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); font-size: var(--fs-s); margin-top: 12px; }
       .cgx-stat-tile {
         display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 0 16px; align-items: baseline;
         padding: 7px 0; border-bottom: 1px solid var(--line); min-width: 0;
@@ -7562,34 +7797,43 @@
 
       .cgx-info-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0 40px; }
       .cgx-info-tiles .cgx-stat-tile.full { grid-column: 1 / -1; }
-      .cgx-stat-tile .num.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13.5px; font-weight: 500; word-break: break-all; }
+      .cgx-stat-tile .num.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-m); font-weight: 500; word-break: break-all; }
+      .cgx-mi + .cgx-mi { margin-top: 24px; }
+      .cgx-mi-group { min-width: 0; margin-bottom: 14px; }
+      .cgx-mi-group h4 { margin: 0; padding: 0 0 7px; border-bottom: 1px solid var(--line); font-size: var(--fs-m); color: var(--accent-2); }
+      .cgx-mi-group.numbered .cgx-stat-tile { grid-template-columns: 32px minmax(0, 1fr); }
+      .cgx-mi > .full { border-top: 1px solid var(--line); border-bottom: 0; }
+      .cgx-mi-report {
+        grid-column: 1 / -1; margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-s); line-height: 1.5; color: var(--text);
+      }
       .cgx-tile-toggle { cursor: pointer; }
       .cgx-tile-toggle:hover > .lbl, .cgx-tile-toggle:hover > .num { color: var(--accent-2); }
       .cgx-tile-caret { color: var(--accent); }
       .cgx-tile-toggle.open .cgx-tile-caret { display: inline-block; transform: rotate(90deg); }
       .cgx-tile-expand { grid-column: 1 / -1; margin-top: 10px; cursor: auto; }
       .cgx-tbl-title.snatched { color: var(--green) !important; }
-      .cgx-peer-counts { font-weight: 600; font-size: 13px; margin-bottom: 8px; }
-      .cgx-tbl .cgx-btn { padding: 2px 10px; font-size: 13px; white-space: nowrap; }
+      .cgx-peer-counts { font-weight: 600; font-size: var(--fs-s); margin-bottom: 8px; }
+      .cgx-tbl .cgx-btn { padding: 2px 10px; font-size: var(--fs-s); white-space: nowrap; }
       .cgx-stat-tile.big { display: flex; gap: 10px; border-bottom: 0; }
       .cgx-stat-tile.big > .lbl { order: 0; }
-      .cgx-stat-tile.big .num { font-size: 26px; font-weight: 700; color: var(--accent-2); }
+      .cgx-stat-tile.big .num { font-size: var(--fs-xl); font-weight: 700; color: var(--accent-2); }
       .cgx-credit-hero { margin-bottom: 10px; }
       .cgx-credit-tile .val { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-      .cgx-credit-tile .val .cgx-btn { padding: 3px 14px; font-size: 13.5px; }
+      .cgx-credit-tile .val .cgx-btn { padding: 3px 14px; font-size: var(--fs-m); }
       .cgx-credit-tile .val .cgx-embed { padding: 0; }
-      .cgx-credit-note { color: var(--muted); font-size: 13px; }
-      .cgx-stat-tile .num { font-size: 13.5px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-      .cgx-stat-tile .lbl { font-size: 13.5px; color: var(--muted); }
+      .cgx-credit-note { color: var(--muted); font-size: var(--fs-s); }
+      .cgx-stat-tile .num { font-size: var(--fs-m); font-weight: 600; color: var(--text); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+      .cgx-stat-tile .lbl { font-size: var(--fs-m); color: var(--muted); }
       .cgx-feat-mini { display: flex; flex-direction: column; gap: 8px; }
-      .cgx-feat-link { display: flex; align-items: center; gap: 10px; font-size: 13.5px; min-width: 0; }
+      .cgx-feat-link { display: flex; align-items: center; gap: 10px; font-size: var(--fs-m); min-width: 0; }
       .cgx-feat-link img { width: 28px; height: 28px; border-radius: var(--radius); object-fit: cover; flex: none; }
-      .cgx-disclaimer { color: var(--muted); font-size: 13px; margin-top: 22px; text-align: center; opacity: 0.75; }
-      .cgx-detail-head h2 { margin: 0; font-size: 20px; }
+      .cgx-disclaimer { color: var(--muted); font-size: var(--fs-s); margin-top: 22px; text-align: center; opacity: 0.75; }
+      .cgx-detail-head h2 { margin: 0; font-size: var(--fs-xl); }
       .cgx-detail-head .cgx-hero-links { margin-top: 0; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-s); }
       .cgx-section-body { padding: 0 16px 14px; overflow-x: auto; }
-      .cgx-embed { color: var(--text); font-size: 13.5px; overflow-x: auto; }
+      .cgx-embed { color: var(--text); font-size: var(--fs-m); overflow-x: auto; }
       .cgx-embed img { max-width: 100%; height: auto; border-radius: var(--radius); }
       .cgx-embed img.cgx-zoomable { cursor: zoom-in; }
       .cgx-embed a { color: var(--accent-2); }
@@ -7598,65 +7842,69 @@
       /* a cloned cell has no table around it and would shrink to its content */
       .cgx-embed > td { display: flow-root; width: auto; }
 
-      .cgx-comment { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; box-shadow: var(--shadow); }
+      .cgx-comment { padding: 14px 0; border-top: 1px solid var(--line); }
       .cgx-comment-head {
-        display: flex; align-items: center; gap: 10px; padding: 9px 14px;
-        background: var(--sink); border-bottom: 1px solid var(--hair);
+        display: flex; align-items: center; gap: 10px;
       }
       .cgx-comment-avatar {
         width: 36px; height: 36px; border-radius: var(--radius); object-fit: cover; flex: none;
-        box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.35);
       }
       .cgx-comment-avatar.fallback { background: var(--panel); color: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; }
       .cgx-comment-user { font-weight: 700; color: var(--text) !important; }
       .cgx-comment-user:hover { color: var(--accent-2) !important; }
       .cgx-comment-class {
-        color: var(--muted); font-size: 13px; margin-left: 8px;
+        color: var(--muted); font-size: var(--fs-s); margin-left: 8px;
       }
-      .cgx-comment-date { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
-      .cgx-comment-body { padding: 12px 14px 13px; font-size: 13.5px; }
+      .cgx-comment-date { margin-left: auto; color: var(--muted); font-size: var(--fs-s); white-space: nowrap; }
+      .cgx-comment-body { padding: 8px 0 0 38px; font-size: var(--fs-m); }
 
-      .cgx-user-section { margin-bottom: 14px; background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); }
+      .cgx-user-section { margin-bottom: var(--float); background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); box-shadow: var(--shadow); }
       .cgx-user-section > summary { cursor: pointer; padding: 12px 16px; font-weight: 600; list-style: none; }
       .cgx-user-section > summary::-webkit-details-marker { display: none; }
       .cgx-user-section > summary::before { content: '▸ '; color: var(--accent); }
       .cgx-user-section[open] > summary::before { content: '▾ '; }
+      .cgx-user-section:not(.cgx-film-card) > summary {
+        display: flex; align-items: baseline; gap: 8px;
+        padding: 14px 16px; font-size: var(--fs-s); font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted);
+      }
+      .cgx-user-section:not(.cgx-film-card) > summary::before { content: '▸'; letter-spacing: 0; font-weight: 400; }
+      .cgx-user-section[open]:not(.cgx-film-card) > summary::before { content: '▾'; }
       .cgx-film-card > summary a { margin-left: 8px; }
       .cgx-film-card .cgx-hero { margin: 0; border: 0; border-radius: 0 0 var(--radius) var(--radius); box-shadow: none; }
       .cgx-tbl-wrap { overflow-x: auto; padding: 0 12px 12px; }
-      .cgx-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
-      .cgx-tbl th { text-align: left; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; padding: 6px 10px; border-bottom: 1px solid rgba(var(--accent-rgb), 0.3); }
+      .cgx-tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-m); }
+      .cgx-tbl th { text-align: left; color: var(--muted); font-size: var(--fs-s); text-transform: uppercase; letter-spacing: 1px; padding: 6px 10px; border-bottom: 1px solid rgba(var(--accent-rgb), 0.3); }
       .cgx-tbl td { padding: 7px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
       .cgx-tbl tr:hover td { background: var(--panel-2); }
       .cgx-tbl-title { font-weight: 600; }
-      .cgx-tbl-sub { color: var(--muted); font-size: 13px; }
+      .cgx-tbl-sub { color: var(--muted); font-size: var(--fs-s); }
       .cgx-tbl-icon { width: 28px; height: 28px; border-radius: var(--radius); object-fit: cover; }
 
       /* small pages */
       .cgx-empty { text-align: center; padding: 48px 24px; }
       .cgx-empty .cgx-rad svg { width: 44px; height: 44px; }
-      .cgx-empty h2 { margin: 14px 0 6px; font-size: 20px; }
+      .cgx-empty h2 { margin: 14px 0 6px; font-size: var(--fs-xl); }
       .cgx-empty p { color: var(--muted); margin: 0; }
       .cgx-empty .cgx-bigicon { color: var(--accent); margin-bottom: 8px; }
       .cgx-bigicon svg { width: 56px; height: 56px; stroke-width: 1.5; }
       .cgx-empty .cgx-empty-back { margin-top: 18px; }
       .cgx-empty-actions { display: flex; gap: 10px; justify-content: center; margin-top: 18px; }
       .cgx-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-      .cgx-hint { color: var(--muted); font-size: 13px; margin: 4px 0 14px; }
+      .cgx-hint { color: var(--muted); font-size: var(--fs-s); margin: 4px 0 14px; }
 
       .cgx-trailer-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
-      .cgx-trailer-title { font-size: 19px; font-weight: 700; margin-right: 10px; }
+      .cgx-trailer-title { font-size: var(--fs-l); font-weight: 700; margin-right: 10px; }
       .cgx-trailer-actions { display: flex; gap: 8px; }
       .cgx-trailer-box { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius); overflow: hidden; }
       .cgx-trailer-box iframe, .cgx-trailer-box embed, .cgx-trailer-box object {
         position: absolute; inset: 0; width: 100%; height: 100%; border: 0;
       }
-      .cgx-trailer-count { color: var(--muted); font-size: 13.5px; margin: 10px 0 0; text-align: right; }
+      .cgx-trailer-count { color: var(--muted); font-size: var(--fs-m); margin: 10px 0 0; text-align: right; }
 
       .cgx-vote { display: flex; gap: 6px; justify-content: flex-end; }
       .cgx-vote-input {
         width: 92px; background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: var(--radius);
-        color: var(--text); padding: 6px 9px; font-size: 13px; outline: none;
+        color: var(--text); padding: 6px 9px; font-size: var(--fs-m); outline: none;
       }
       .cgx-vote-input:focus { border-color: var(--accent); }
 
@@ -7666,9 +7914,9 @@
       }
       .cgx-bar-row {
         display: grid; grid-template-columns: 70px 1fr 60px; gap: 10px; align-items: center;
-        margin-bottom: 5px; font-size: 13.5px;
+        margin-bottom: 5px; font-size: var(--fs-m);
       }
-      /* No overflow:hidden clip here — under zoom 1.1 the track and bar round
+      /* No overflow:hidden clip here - under zoom 1.1 the track and bar round
          to different device pixels and the clip shaves the bar in half */
       .cgx-bar-row .track { height: 8px; background: var(--panel-2); border-radius: var(--radius); }
       .cgx-bar-row .bar { height: 8px; background: var(--accent); border-radius: var(--radius); }
@@ -7677,14 +7925,14 @@
       .cgx-rank-hero { display: flex; align-items: center; gap: 18px; margin: 4px 0 12px; }
       .cgx-rank-hero img { max-height: 64px; }
       .cgx-rank-hero-info { flex: 1; min-width: 0; }
-      .cgx-rank-name { font-size: 22px; font-weight: 800; }
-      .cgx-rank-points { color: var(--muted); font-size: 13px; }
+      .cgx-rank-name { font-size: var(--fs-xl); font-weight: 800; }
+      .cgx-rank-points { color: var(--muted); font-size: var(--fs-s); }
       .cgx-rank-track { height: 8px; background: var(--panel-2); border-radius: var(--radius); overflow: hidden; margin-top: 10px; max-width: 420px; }
       .cgx-rank-bar { height: 100%; background: var(--accent); border-radius: var(--radius); }
       .cgx-rank-row { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border: 1px solid transparent; border-radius: var(--radius); }
       .cgx-rank-row img { width: 30px; height: 30px; object-fit: contain; }
       .cgx-rank-mystery { width: 30px; text-align: center; color: var(--muted); font-weight: 700; }
-      .cgx-rank-row .range { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+      .cgx-rank-row .range { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--fs-s); }
       .cgx-rank-row.on { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.07); }
 
       .cgx-irc-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
@@ -7694,7 +7942,7 @@
       .cgx-btn[disabled] { opacity: 0.6; cursor: default; pointer-events: none; }
 
       /* nav-page sweep */
-      .cgx-page-title { margin: 0 0 16px; font-size: 20px; }
+      .cgx-page-title { margin: 0 0 16px; font-size: var(--fs-xl); }
       .cgx-article-top { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
       .cgx-article-top .cgx-page-title { margin: 0; }
       .cgx-article .cgx-embed { line-height: 1.65; }
@@ -7702,23 +7950,23 @@
       .cgx-article .cgx-embed table { border-collapse: collapse; margin: 12px 0; }
       .cgx-article .cgx-embed table td { border: 1px solid var(--line); padding: 5px 12px; background: none; }
       .cgx-staff-head { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 10px 0 4px; }
-      .cgx-staff-head h2 { margin: 0; font-size: 20px; }
+      .cgx-staff-head h2 { margin: 0; font-size: var(--fs-xl); }
       .cgx-staff-head .cgx-rad svg { width: 26px; height: 26px; }
       .cgx-staff-tier { text-align: center; padding: 18px 0 14px; border-top: 1px solid var(--hair); }
       .cgx-staff-tier:nth-child(2) { border-top: 0; }
       .cgx-staff-tier .tier-label {
-        font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em;
+        font-size: var(--fs-s); font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em;
         color: var(--muted); margin-bottom: 10px;
       }
-      .cgx-staff-name { display: inline-block; padding: 4px 10px; font-weight: 700; font-size: 14px; }
+      .cgx-staff-name { display: inline-block; padding: 4px 10px; font-weight: 700; font-size: var(--fs-m); }
       .cgx-staff-name:hover { text-decoration: underline; }
-      .cgx-staff-tier.top .cgx-staff-name { font-size: 17px; }
+      .cgx-staff-tier.top .cgx-staff-name { font-size: var(--fs-l); }
       /* user page hero: stacked avatar → name → full-width tile grid */
       .cgx-user-hero .cgx-hero-poster { display: block; }
       .cgx-user-hero .cgx-hero-title { margin: 12px 0 4px; }
       .cgx-user-hero .cgx-user-tiles { margin-top: 10px; }
-      /* Info tile holds BBCode prose, not a stat — body text, left aligned */
-      .cgx-stat-tile .num.cgx-user-info { font-size: 13.5px; font-weight: 400; color: var(--text); text-align: left; line-height: 1.55; }
+      /* Info tile holds BBCode prose, not a stat - body text, left aligned */
+      .cgx-stat-tile .num.cgx-user-info { font-size: var(--fs-m); font-weight: 400; color: var(--text); text-align: left; line-height: 1.55; }
       .cgx-user-info .cgx-embed td { padding: 0; }
       .cgx-spoiler-btn { margin: 4px 0; }
       .cgx-spoiler-btn + div { margin-top: 6px; }
@@ -7733,7 +7981,7 @@
       .cgx-cigar-clamp.open { white-space: normal; -webkit-mask-image: none; mask-image: none; }
       .cgx-cigar-toggle {
         background: none; border: 1px solid var(--line-strong); border-radius: var(--radius); color: var(--muted);
-        cursor: pointer; font-size: 11px; line-height: 1; padding: 2px 7px; margin-left: 8px; vertical-align: 1px;
+        cursor: pointer; font-size: var(--fs-s); line-height: 1; padding: 2px 7px; margin-left: 8px; vertical-align: 1px;
       }
       .cgx-cigar-toggle:hover { color: var(--text); border-color: var(--accent); }
       .cgx-friend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
@@ -7745,7 +7993,7 @@
       .cgx-friend-row:hover { border-color: var(--accent); }
       .cgx-friend-info { min-width: 0; }
       .cgx-friend-info .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .cgx-friend-row .meta { color: var(--muted); font-size: 13.5px; }
+      .cgx-friend-row .meta { color: var(--muted); font-size: var(--fs-m); }
       .cgx-friend-row .spacer { flex: 1; }
       .cgx-friend-ava {
         width: 44px; height: 44px; border-radius: var(--radius); overflow: hidden; flex: none;
@@ -7759,31 +8007,31 @@
       .cgx-uname { white-space: nowrap; }
       .cgx-uname img { max-height: 13px; width: auto; vertical-align: -1px; margin-left: 3px; }
       /* Forum post sidebar: the block-level name link would push the badge
-         onto its own line — flow it inline, and let long names wrap */
+         onto its own line - flow it inline, and let long names wrap */
       .cgx-uname .cgx-post-user { display: inline; }
       .cgx-post-side .cgx-uname { display: block; white-space: normal; overflow-wrap: anywhere; }
       .cgx-repform table { border-collapse: collapse; max-width: 100%; }
       .cgx-repform td {
         background: none !important; border: 0 !important; padding: 8px 9px;
-        font-size: 13.5px; color: var(--text);
+        font-size: var(--fs-m); color: var(--text);
       }
       .cgx-repform td.rowhead, .cgx-repform td:first-child { color: var(--muted); }
       .cgx-repform table, .cgx-repform tr { background: none !important; }
       .cgx-repform input:not([type]), .cgx-repform input[type="text"], .cgx-repform input[type="password"], .cgx-repform input[type="email"],
       .cgx-repform select, .cgx-repform textarea, .cgx-repform input[type="file"] {
         background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: var(--radius);
-        color: var(--text); padding: 8px 10px; font-size: 13.5px; outline: none; max-width: 100%;
+        color: var(--text); padding: 8px 10px; font-size: var(--fs-m); outline: none; max-width: 100%;
       }
       .cgx-repform textarea { width: 100%; min-height: 110px; box-sizing: border-box; }
       .cgx-repform input:focus, .cgx-repform select:focus, .cgx-repform textarea:focus { border-color: var(--accent); }
       .cgx-repform input[type="submit"] {
         background: var(--accent); border: 0; border-radius: var(--radius); color: var(--on-accent);
-        font-weight: 700; font-size: 14px; padding: 9px 22px; cursor: pointer;
+        font-weight: 700; font-size: var(--fs-m); padding: 9px 22px; cursor: pointer;
       }
       .cgx-repform input[type="submit"]:hover { background: var(--accent-2); }
       .cgx-repform input[type="button"], .cgx-repform button {
         background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: var(--radius);
-        color: var(--text); padding: 7px 14px; font-size: 13px; cursor: pointer;
+        color: var(--text); padding: 7px 14px; font-size: var(--fs-m); cursor: pointer;
       }
       .cgx-repform input[type="checkbox"], .cgx-repform input[type="radio"] { accent-color: var(--accent); }
 
@@ -7794,27 +8042,27 @@
       .cgx-upfield { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
       .cgx-upfield.full { grid-column: 1 / -1; }
       .cgx-upfield > label:not(.cgx-upcheck) {
-        font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px;
+        font-size: var(--fs-s); text-transform: uppercase; letter-spacing: 1.2px;
         color: var(--muted); font-weight: 700;
       }
       .cgx-upfield input[type="text"], .cgx-upfield select { width: 100%; box-sizing: border-box; }
       .cgx-uprow { display: flex; gap: 16px; }
       .cgx-uprow .cgx-upfield:first-child { flex: 0 0 110px; }
       .cgx-uprow .cgx-upfield:last-child { flex: 1; }
-      .cgx-upnote { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+      .cgx-upnote { color: var(--muted); font-size: var(--fs-m); line-height: 1.45; }
       .cgx-upcallout {
         border: 1px solid rgba(var(--accent-rgb), 0.25); background: rgba(var(--accent-rgb), 0.07);
-        padding: 9px 13px; border-radius: var(--radius); font-size: 13px; margin-bottom: 12px;
+        padding: 9px 13px; border-radius: var(--radius); font-size: var(--fs-m); margin-bottom: 12px;
       }
       .cgx-upcallout table, .cgx-upcallout td, .cgx-upcallout big {
         border: 0 !important; background: none !important; padding: 0 !important;
       }
       .cgx-upcallout big { font-size: inherit; }
-      .cgx-announce { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; font-size: 13.5px; }
+      .cgx-announce { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; font-size: var(--fs-m); }
       .cgx-announce span { color: var(--muted); }
-      .cgx-announce code { font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+      .cgx-announce code { font-size: var(--fs-s); overflow-wrap: anywhere; user-select: all; }
       .cgx-announce .cgx-btn { min-width: 68px; }
-      .cgx-upcheck { display: flex; align-items: center; gap: 9px; font-size: 13.5px; cursor: pointer; }
+      .cgx-upcheck { display: flex; align-items: center; gap: 9px; font-size: var(--fs-m); cursor: pointer; }
       .cgx-dropzone {
         display: flex; align-items: center; gap: 12px; padding: 20px 22px; cursor: pointer;
         border: 2px dashed var(--line-strong); border-radius: var(--radius); transition: border-color 0.15s ease;
@@ -7822,18 +8070,18 @@
       .cgx-dropzone:hover, .cgx-dropzone.drag { border-color: var(--accent); }
       .cgx-dropzone.has-file { border-style: solid; border-color: var(--green); }
       .cgx-dropzone input[type="file"] { display: none; }
-      .cgx-drop-text { font-size: 14px; color: var(--muted); }
+      .cgx-drop-text { font-size: var(--fs-m); color: var(--muted); }
       .cgx-drop-text strong { color: var(--text); }
-      .cgx-drop-name { margin-left: auto; color: var(--muted); font-size: 13px; }
+      .cgx-drop-name { margin-left: auto; color: var(--muted); font-size: var(--fs-s); }
       .cgx-dropzone.has-file .cgx-drop-name { color: var(--green); font-weight: 600; }
       .cgx-upform textarea { width: 100%; box-sizing: border-box; }
       .cgx-upform textarea[name="descr"] { min-height: 280px; }
       .cgx-upform textarea[name="mediainfo"] { min-height: 140px; }
       .cgx-upfoot { margin: 4px 0 24px; }
       .cgx-addpage .cgx-upfoot { margin: 20px 0 4px; }
-      .cgx-upfoot input[type="submit"] { padding: 11px 30px; font-size: 15px; }
+      .cgx-upfoot input[type="submit"] { padding: 11px 30px; font-size: var(--fs-m); }
       .cgx-delrow { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 12px; padding: 6px 0; }
-      .cgx-delreason { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13.5px; }
+      .cgx-delreason { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: var(--fs-m); }
       .cgx-delreason input[type="text"] { flex: 1; min-width: 0; }
       .cgx-delreason font { font-size: inherit; }
       .cgx-delform .cgx-upfoot { margin: 12px 0 0; }
@@ -7841,9 +8089,9 @@
       .cgx-delform input[type="submit"]:hover { background: var(--red); filter: brightness(1.1); }
       @media (max-width: 600px) { .cgx-delrow { grid-template-columns: 1fr; gap: 4px; } }
       /* profile edit (shares the cgx-up* kit) */
-      /* Radio groups keep their legacy inline flow — the option labels are
+      /* Radio groups keep their legacy inline flow - the option labels are
          loose text nodes, so flex would split radio from label */
-      .cgx-myradios { font-size: 13.5px; line-height: 2; }
+      .cgx-myradios { font-size: var(--fs-m); line-height: 2; }
       .cgx-myradios input { margin-right: 4px; vertical-align: -2px; }
       .cgx-checkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px 16px; }
       .cgx-checkgrid .cgx-upcheck { align-items: flex-start; }
@@ -7858,6 +8106,13 @@
       .cgx-forums-top { margin-bottom: 16px; }
       .cgx-forums-top .cgx-page-title { margin: 0; }
       .cgx-forums-actions { display: flex; gap: 8px; }
+      .cgx-trail { display: flex; align-items: center; margin-bottom: var(--float); font-size: var(--fs-s); white-space: nowrap; }
+      .cgx-trail > * { overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+      .cgx-trail a { flex-shrink: 0; max-width: 40%; }
+      .cgx-trail a::after { content: '›'; display: inline-block; margin: 0 8px; color: var(--faint); }
+      #cg-redux-root .cgx-trail a { color: var(--muted); }
+      #cg-redux-root .cgx-trail a:hover { color: var(--accent); }
+      .cgx-trail .here { color: var(--text); }
       .cgx-crumb a { color: var(--muted); }
       .cgx-crumb a:hover { color: var(--text); }
       .cgx-forum-row, .cgx-topic-row {
@@ -7867,26 +8122,26 @@
       .cgx-forum-row:first-child, .cgx-topic-row:first-child { border-top: 0; }
       .cgx-forum-row:hover, .cgx-topic-row:hover { background: var(--wash); }
       .cgx-forum-main, .cgx-topic-main { flex: 1; min-width: 0; }
-      .cgx-forum-name { font-weight: 700; font-size: 15.5px; }
-      .cgx-forum-desc { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+      .cgx-forum-name { font-weight: 700; font-size: var(--fs-l); }
+      .cgx-forum-desc { color: var(--muted); font-size: var(--fs-m); margin-top: 2px; }
       .cgx-forum-counts, .cgx-topic-counts {
         display: flex; flex-direction: column; gap: 2px; flex: none; width: 90px;
-        color: var(--muted); font-size: 13px; text-align: right;
+        color: var(--muted); font-size: var(--fs-s); text-align: right;
       }
       .cgx-forum-counts b, .cgx-topic-counts b { color: var(--text); font-variant-numeric: tabular-nums; }
-      .cgx-forum-last { flex: none; width: 220px; font-size: 13.5px; }
-      .cgx-forum-last .sub, .cgx-forum-main .sub, .cgx-topic-main .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+      .cgx-forum-last { flex: none; width: 220px; font-size: var(--fs-m); }
+      .cgx-forum-last .sub, .cgx-forum-main .sub, .cgx-topic-main .sub { color: var(--muted); font-size: var(--fs-s); margin-top: 2px; }
       .cgx-topic-title { font-weight: 600; }
       .cgx-topic-row.sticky { background: rgba(var(--accent-rgb), 0.04); }
       .cgx-flag {
-        display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+        display: inline-block; font-size: var(--fs-s); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
         background: var(--accent); color: var(--on-accent); border-radius: var(--radius); padding: 1px 6px; margin-right: 8px; vertical-align: 2px;
       }
       .cgx-flag.lock { background: var(--red); }
       .cgx-minipages { margin-left: 8px; }
-      .cgx-page.mini { padding: 0 6px; font-size: 12px; margin-left: 2px; }
+      .cgx-page.mini { padding: 0 6px; font-size: var(--fs-s); margin-left: 2px; }
       .cgx-minipages { white-space: nowrap; }
-      .cgx-minidots { color: var(--muted); margin: 0 4px; font-size: 12px; }
+      .cgx-minidots { color: var(--muted); margin: 0 4px; font-size: var(--fs-s); }
       .cgx-newmark { display: inline-flex; flex: none; }
       .cgx-newmark img { width: 22px; height: 22px; display: block; }
       a.cgx-newmark.on:hover img { filter: brightness(1.25); }
@@ -7898,23 +8153,23 @@
         background: var(--panel-2); border-right: 1px solid var(--sink);
       }
       .cgx-post-avatar { max-width: 120px; border-radius: var(--radius); margin-bottom: 8px; }
-      .cgx-post-user { display: block; font-weight: 700; font-size: 14.5px; overflow-wrap: anywhere; }
-      .cgx-post-class { color: var(--muted); font-size: 12.5px; margin-top: 1px; }
-      .cgx-post-stats { color: var(--muted); font-size: 12px; margin-top: 8px; line-height: 1.5; }
+      .cgx-post-user { display: block; font-weight: 700; font-size: var(--fs-m); overflow-wrap: anywhere; }
+      .cgx-post-class { color: var(--muted); font-size: var(--fs-s); margin-top: 1px; }
+      .cgx-post-stats { color: var(--muted); font-size: var(--fs-s); margin-top: 8px; line-height: 1.5; }
       .cgx-post-main { flex: 1; min-width: 0; padding: 12px 18px 16px; }
       .cgx-post-head { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid var(--hair); }
-      .cgx-post-date { color: var(--muted); font-size: 13.5px; }
+      .cgx-post-date { color: var(--muted); font-size: var(--fs-m); }
       .cgx-post-date .ago { opacity: 0.7; }
       .cgx-post-head .spacer { flex: 1; }
-      .cgx-post-num { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+      .cgx-post-num { color: var(--muted); font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
       .cgx-post-body { line-height: 1.6; overflow-x: auto; }
       .cgx-post-hidden {
         display: flex; align-items: center; gap: 10px; padding: 8px 14px; margin-bottom: 14px;
         background: var(--panel); border: 1px dashed var(--line-strong); border-radius: var(--radius);
-        color: var(--muted); font-size: 13.5px;
+        color: var(--muted); font-size: var(--fs-m);
       }
       .cgx-post-hidden .spacer { flex: 1; }
-      .cgx-post-hidden .cgx-btn { color: var(--faint) !important; border-color: transparent; font-size: 13px; }
+      .cgx-post-hidden .cgx-btn { color: var(--faint) !important; border-color: transparent; font-size: var(--fs-s); }
       .cgx-post-hidden .cgx-btn:hover { color: var(--muted) !important; border-color: var(--line-strong); }
       .cgx-hide-user { opacity: 0; transition: opacity 0.15s ease; }
       .cgx-post:hover .cgx-hide-user, .cgx-hide-user:focus-visible { opacity: 1; }
@@ -7929,10 +8184,10 @@
       .cgx-hidden-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 4px 8px; }
       .cgx-hidden-menu.tile summary { display: grid; }
       .cgx-hidden-menu.tile summary:hover > * { color: var(--accent-2); }
-      /* the tile lives at the bottom of the page — open the list upward */
+      /* the tile lives at the bottom of the page - open the list upward */
       .cgx-hidden-menu.tile .cgx-hidden-menu-list { top: auto; bottom: calc(100% + 6px); right: auto; left: 0; }
       /* BBCode quotes: <p.sub>X wrote:</p><div.quote>…</div>, nestable */
-      .cgx-embed p.sub { margin: 12px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+      .cgx-embed p.sub { margin: 12px 0 0; font-size: var(--fs-s); font-weight: 600; color: var(--muted); }
       #cg-redux-root .cgx-embed .quote {
         border: 1px solid var(--line); background: var(--wash);
         border-radius: var(--radius); padding: 10px 14px; margin: 4px 0 14px;
@@ -7961,7 +8216,7 @@
       }
       .cgx-bbmenu-list.smilies { display: grid; grid-template-columns: repeat(8, 30px); gap: 2px; }
       .cgx-bbmenu-list.codes { display: flex; flex-direction: column; gap: 1px; width: 340px; }
-      .cgx-bbmenu-note { color: var(--muted); font-size: 13px; padding: 2px 4px; white-space: nowrap; }
+      .cgx-bbmenu-note { color: var(--muted); font-size: var(--fs-s); padding: 2px 4px; white-space: nowrap; }
       .cgx-smilie {
         display: flex; align-items: center; justify-content: center; width: 30px; height: 30px;
         background: none; border: 0; border-radius: var(--radius); cursor: pointer; padding: 0;
@@ -7973,21 +8228,21 @@
         background: none; border: 0; border-radius: var(--radius); padding: 5px 8px; cursor: pointer; font: inherit;
       }
       .cgx-bbmenu-row:hover { background: var(--hover); }
-      .cgx-bbmenu-row code { color: var(--accent-2); font-size: 13px; }
-      .cgx-bbmenu-row .desc { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+      .cgx-bbmenu-row code { color: var(--accent-2); font-size: var(--fs-s); }
+      .cgx-bbmenu-row .desc { color: var(--muted); font-size: var(--fs-s); line-height: 1.4; }
 
       /* live BBCode preview under a post box */
       .cgx-preview {
-        margin-top: 8px; background: var(--panel-2); border: 1px solid var(--line-soft); border-radius: var(--radius);
+        margin: 8px 0; border-bottom: 1px solid var(--line);
       }
       .cgx-preview > summary {
-        cursor: pointer; list-style: none; padding: 7px 12px;
-        font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); font-weight: 700;
+        cursor: pointer; list-style: none; padding: 7px 0;
+        font-size: var(--fs-s); text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); font-weight: 700;
       }
       .cgx-preview > summary::-webkit-details-marker { display: none; }
       .cgx-preview > summary::before { content: '▸ '; color: var(--accent); }
       .cgx-preview[open] > summary::before { content: '▾ '; }
-      .cgx-preview-body { padding: 2px 14px 12px; min-height: 20px; }
+      .cgx-preview-body { padding: 2px 0 12px; min-height: 20px; }
       .cgx-preview-body img { max-width: 100%; height: auto; border-radius: var(--radius); }
 
       /* smilies.php */
@@ -8001,7 +8256,7 @@
       .cgx-smilie-card.copied { border-color: var(--green); }
       .cgx-smilie-card.copied code::after { content: ' copied'; color: var(--green); }
       .cgx-smilie-card img { max-width: 24px; max-height: 24px; flex: none; }
-      .cgx-smilie-card code { font-size: 13px; color: var(--accent-2); overflow: hidden; text-overflow: ellipsis; }
+      .cgx-smilie-card code { font-size: var(--fs-s); color: var(--accent-2); overflow: hidden; text-overflow: ellipsis; }
 
       /* COCKS page listings */
       .cgx-page-list { display: flex; flex-direction: column; }
@@ -8014,9 +8269,9 @@
       .cgx-page-row .main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
       .cgx-page-row .name { font-weight: 600; color: var(--accent-2); }
       .cgx-page-row:hover .name { color: var(--accent); }
-      .cgx-page-row .desc { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+      .cgx-page-row .desc { color: var(--muted); font-size: var(--fs-m); line-height: 1.45; }
       .cgx-page-row .type, .cgx-page-row .curator, .cgx-page-row .edited {
-        flex: none; color: var(--muted); font-size: 13px; white-space: nowrap;
+        flex: none; color: var(--muted); font-size: var(--fs-s); white-space: nowrap;
       }
       .cgx-page-row .type { width: 92px; }
       .cgx-page-row .curator { width: 120px; overflow: hidden; text-overflow: ellipsis; }
@@ -8035,9 +8290,9 @@
       .cgx-jump .cgx-btn { background: var(--panel); box-shadow: var(--shadow); opacity: 0.75; }
       .cgx-jump .cgx-btn:hover { opacity: 1; border-color: var(--accent); }
 
-      .cgx-newposts-link { margin-left: 10px; font-size: 12.5px; color: var(--green) !important; font-weight: 600; }
+      .cgx-newposts-link { margin-left: 10px; font-size: var(--fs-s); color: var(--green) !important; font-weight: 600; }
       .cgx-newposts-link:hover { text-decoration: underline; }
-      .cgx-lastposts { margin: 22px 0 12px; font-size: 15px; color: var(--muted); }
+      .cgx-lastposts { margin: 22px 0 12px; font-size: var(--fs-m); color: var(--muted); }
       .cgx-msg-row {
         display: flex; align-items: center; gap: 14px; padding: 10px 12px;
         border-top: 1px solid var(--hair);
@@ -8047,57 +8302,59 @@
       .cgx-msg-row.unread .cgx-msg-subject { font-weight: 700; }
       .cgx-msg-status { width: 20px; flex: none; }
       .cgx-msg-main { flex: 1; min-width: 0; }
-      .cgx-msg-main .sub { color: var(--muted); font-size: 13px; margin-top: 1px; }
+      .cgx-msg-main .sub { color: var(--muted); font-size: var(--fs-s); margin-top: 1px; }
       .cgx-msg-main .sub a, .cgx-msg-main .sub a * { display: inline !important; }
-      .cgx-msg-date { flex: none; color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+      .cgx-msg-date { flex: none; color: var(--muted); font-size: var(--fs-m); font-variant-numeric: tabular-nums; }
       .cgx-msg-check { accent-color: var(--accent); width: 15px; height: 15px; flex: none; }
-      .cgx-tag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
-      .cgx-tag-card { margin: 0; }
-      .cgx-tag-card h3 { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent-2); }
+      .cgx-tag-grid {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0 40px; padding: 4px 16px;
+        background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); box-shadow: var(--shadow);
+      }
+      .cgx-tag-card { padding: 14px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+      .cgx-tag-card h3 { margin: 0; font-size: var(--fs-l); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent-2); }
       .cgx-tag-card .cgx-hint { margin: 4px 0 10px; }
       .cgx-tag-syntax {
-        display: block; background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: var(--radius);
-        padding: 8px 10px; font-size: 13px; overflow-x: auto; white-space: pre-wrap;
+        display: block; font-size: var(--fs-s); overflow-wrap: anywhere; white-space: pre-wrap;
       }
-      .cgx-tag-result { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--hair-strong); font-size: 13.5px; }
+      .cgx-tag-result { margin-top: 8px; font-size: var(--fs-m); }
       .cgx-msg-meta {
         display: flex; gap: 18px; align-items: baseline; padding-bottom: 10px; margin-bottom: 12px;
-        border-bottom: 1px solid var(--hair); font-size: 13px;
+        border-bottom: 1px solid var(--hair); font-size: var(--fs-s);
       }
 
       /* login */
-      .cgx-login-page { display: flex; justify-content: center; padding: 40px 16px; }
+      #cg-redux-root.cgx-login-page { display: flex; justify-content: center; padding: 40px 16px; }
       .cgx-login-wrap { display: flex; flex-direction: column; align-items: center; gap: 18px; width: 430px; max-width: 94vw; margin-top: 9vh; }
       .cgx-login-page .cgx-brand { font-size: 27px; }
       .cgx-login-page .cgx-brand .cgx-rad svg { width: 32px; height: 32px; }
       .cgx-login-alert {
         background: rgba(var(--accent-rgb), 0.1); border: 1px solid rgba(var(--accent-rgb), 0.45);
-        border-radius: var(--radius); padding: 10px 16px; font-size: 13px; text-align: center;
+        border-radius: var(--radius); padding: 10px 16px; font-size: var(--fs-m); text-align: center;
       }
       .cgx-login-card { width: 100%; padding: 26px 28px; text-align: center; }
       .cgx-login-notice {
         background: rgba(var(--red-rgb), 0.12); border: 1px solid rgba(var(--red-rgb), 0.4);
-        border-radius: var(--radius); padding: 10px 14px; font-size: 13.5px; line-height: 1.55; margin-bottom: 18px; text-align: left;
+        border-radius: var(--radius); padding: 10px 14px; font-size: var(--fs-m); line-height: 1.55; margin-bottom: 18px; text-align: left;
       }
       .cgx-login-form table { margin: 0 auto; border-collapse: collapse; }
-      .cgx-login-form td { padding: 5px 7px; background: none !important; border: 0 !important; text-align: left; color: var(--muted); font-size: 13px; }
+      .cgx-login-form td { padding: 5px 7px; background: none !important; border: 0 !important; text-align: left; color: var(--muted); font-size: var(--fs-m); }
       .cgx-login-form input[type="text"], .cgx-login-form input[type="password"] {
         background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: var(--radius);
-        color: var(--text); padding: 10px 13px; font-size: 15px; width: 240px; outline: none;
+        color: var(--text); padding: 10px 13px; font-size: var(--fs-m); width: 240px; outline: none;
       }
       .cgx-login-form input[type="text"]:focus, .cgx-login-form input[type="password"]:focus { border-color: var(--accent); }
       .cgx-login-form input[type="submit"] {
         display: block; margin: 14px auto 0; background: var(--accent); border: 0; border-radius: var(--radius);
-        color: var(--on-accent); font-weight: 700; font-size: 14px; padding: 10px 28px; cursor: pointer;
+        color: var(--on-accent); font-weight: 700; font-size: var(--fs-m); padding: 10px 28px; cursor: pointer;
       }
       .cgx-login-form input[type="submit"]:hover { background: var(--accent-2); }
-      .cgx-login-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; margin-top: 18px; font-size: 13px; color: var(--muted); }
-      .cgx-login-help { color: var(--muted); font-size: 13px; text-align: center; max-width: 400px; line-height: 1.6; margin: 0; }
+      .cgx-login-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; margin-top: 18px; font-size: var(--fs-s); color: var(--muted); }
+      .cgx-login-help { color: var(--muted); font-size: var(--fs-s); text-align: center; max-width: 400px; line-height: 1.6; margin: 0; }
       .cgx-login-wrap.wide { width: 620px; }
       .cgx-login-wrap.wide .cgx-login-help { max-width: 560px; }
       .cgx-welcome-card { width: 100%; padding: 26px 30px; }
       .cgx-welcome-card h2 { margin: 0 0 12px; }
-      .cgx-welcome-card p { color: var(--muted); font-size: 14px; line-height: 1.65; margin: 0 0 12px; }
+      .cgx-welcome-card p { color: var(--muted); font-size: var(--fs-m); line-height: 1.65; margin: 0 0 12px; }
       .cgx-welcome-actions { display: flex; gap: 10px; margin-top: 18px; }
 
       .cgx-cocks-nav { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 16px; }
@@ -8105,17 +8362,17 @@
       .cgx-cocks-home { text-align: center; }
       .cgx-cocks-banner { max-width: 100%; border-radius: var(--radius); margin-bottom: 14px; }
       .cgx-cocks-home .cgx-hint { max-width: 760px; margin: 8px auto 0; }
-      .cgx-cocks-freshline { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; margin: 12px 0 4px; font-size: 13px; }
+      .cgx-cocks-freshline { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; margin: 12px 0 4px; font-size: var(--fs-s); }
       .cgx-cocks-fresh { color: var(--muted); }
       .cgx-cocks-search {
         display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center;
         margin: 16px 0; text-align: left;
       }
       .cgx-cocks-search .cgx-search { flex: 1 1 260px; max-width: 420px; }
-      .cgx-cocks-search label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13.5px; }
+      .cgx-cocks-search label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-m); }
       .cgx-select {
         background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: var(--radius);
-        color: var(--text); padding: 7px 9px; font-size: 13px; outline: none;
+        color: var(--text); padding: 7px 9px; font-size: var(--fs-m); outline: none;
       }
       .cgx-select:focus { border-color: var(--accent); }
       .cgx-cat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0 40px; }
@@ -8123,17 +8380,17 @@
       .cgx-cat-card:last-child { border-bottom: 0; }
       .cgx-cat-card:hover .name { text-decoration: underline; }
       .cgx-cat-card .name { font-weight: 700; color: var(--accent-2); margin-bottom: 3px; }
-      .cgx-cat-card .desc { font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+      .cgx-cat-card .desc { font-size: var(--fs-m); color: var(--muted); line-height: 1.45; }
       .cgx-cocks-create { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-      .cgx-cat-card .meta { margin-top: 7px; font-size: 12.5px; color: var(--muted); }
+      .cgx-cat-card .meta { margin-top: 7px; font-size: var(--fs-s); color: var(--muted); }
       .cgx-cat-card .name .cgx-badge { margin-left: 7px; vertical-align: 1px; }
       .cgx-list-tools { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 14px; }
       .cgx-list-filter { max-width: 320px; }
       .cgx-list-tools .cgx-chip-set { align-items: center; }
-      .cgx-cocks-title { margin: 0; font-size: 22px; }
-      .cgx-cocks-by { color: var(--muted); font-size: 13px; margin-top: 2px; }
+      .cgx-cocks-title { margin: 0; font-size: var(--fs-xl); }
+      .cgx-cocks-by { color: var(--muted); font-size: var(--fs-s); margin-top: 2px; }
       .cgx-cocks-actions { display: flex; align-items: center; gap: 12px; }
-      .cgx-subs { color: var(--muted); font-size: 13.5px; white-space: nowrap; }
+      .cgx-subs { color: var(--muted); font-size: var(--fs-m); white-space: nowrap; }
       .cgx-panel > .cgx-info-tiles { margin-top: 14px; }
       .cgx-panel > .cgx-chip-row { margin-top: 14px; }
       .cgx-cocks-body { overflow-x: auto; }
@@ -8141,12 +8398,12 @@
       .cgx-cocks-body img.cgx-cover-thumb { width: 35px; height: 50px; object-fit: cover; border-radius: var(--radius); }
 
       .cgx-board { margin-bottom: 16px; }
-      .cgx-board-note { font-weight: 400; font-size: 13px; color: var(--muted); margin-left: 8px; }
+      .cgx-board-note { font-weight: 400; font-size: var(--fs-s); color: var(--muted); margin-left: 8px; }
       .cgx-board-links { display: flex; gap: 6px; }
-      .cgx-btn.sm { padding: 4px 10px; font-size: 13px; }
+      .cgx-btn.sm { padding: 4px 10px; font-size: var(--fs-s); }
       .cgx-rank-badge {
         display: inline-flex; align-items: center; justify-content: center;
-        width: 22px; height: 22px; border-radius: 50%; font-size: 12.5px; font-weight: 700;
+        width: 22px; height: 22px; border-radius: 50%; font-size: var(--fs-s); font-weight: 700;
         color: var(--muted); background: var(--panel-2);
         /* SF's digit ink renders ~1px above the mathematical center, so bias
            the content box down; border-box keeps the circle at 22px */
@@ -8164,32 +8421,31 @@
 
       .cgx-tinfo > summary { display: flex; align-items: baseline; gap: 8px; cursor: pointer; list-style: none; }
       .cgx-tinfo > summary::-webkit-details-marker { display: none; }
-      .cgx-tinfo > summary::before { content: '▸'; color: var(--accent); font-size: 13px; }
+      .cgx-tinfo > summary::before { content: '▸'; color: var(--accent); font-size: var(--fs-s); }
       .cgx-tinfo[open] > summary::before { content: '▾'; }
       .cgx-tinfo > summary h3 { margin: 0; }
       .cgx-tinfo[open] > summary { margin-bottom: 12px; }
 
       .cgx-featured {
-        margin: 18px 0 14px; padding: 14px 16px;
+        margin: var(--float) 0; padding: 14px 16px;
         background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow);
-        /* accent outline — the featured shelf is the one panel that should
+        /* accent outline - the featured shelf is the one panel that should
            announce itself against the ordinary browse cards below it */
         border: 1px solid rgba(var(--accent-rgb), 0.55);
       }
       .cgx-featured > summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; list-style: none; }
       .cgx-featured[open] > summary { margin-bottom: 10px; }
       .cgx-featured > summary::-webkit-details-marker { display: none; }
-      .cgx-featured > summary::before { content: '▸'; color: var(--accent); font-size: 13px; }
+      .cgx-featured > summary::before { content: '▸'; color: var(--accent); font-size: var(--fs-s); }
       .cgx-featured[open] > summary::before { content: '▾'; }
-      .cgx-featured h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin: 0; }
-      .cgx-featured-body { display: flex; flex-direction: column; gap: 8px; }
-      .cgx-countdown { font-size: 13px; color: var(--muted); opacity: 0.8; }
+      .cgx-featured h2 { font-size: var(--fs-s); text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin: 0; }
+      .cgx-countdown { font-size: var(--fs-s); color: var(--muted); opacity: 0.8; }
       .cgx-bmark-pill {
         padding: 0; background: none; border: 0; cursor: pointer;
-        color: var(--muted); font-family: inherit; font-size: 13px; white-space: nowrap;
+        color: var(--muted); font-family: inherit; font-size: var(--fs-s); white-space: nowrap;
       }
       .cgx-bmark-pill:hover, .cgx-bmark-pill.on { color: var(--accent); }
-      .cgx-bonus { font-size: 13px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+      .cgx-bonus { font-size: var(--fs-s); font-weight: 600; color: var(--accent); white-space: nowrap; }
       .cgx-halloween { align-self: center; color: var(--accent); }
       .cgx-halloween .cgx-icon { display: flex; }
       .cgx-meta .comments { display: inline-flex; align-items: center; gap: 5px; }
@@ -8204,23 +8460,28 @@
       .cgx-card:hover { border-color: var(--line-strong); background: var(--panel-2); }
       .cgx-card.snatched { border-color: rgba(var(--green-rgb), 0.3); background: linear-gradient(rgba(var(--green-rgb), 0.05), rgba(var(--green-rgb), 0.05)), var(--panel); }
       .cgx-card.snatched:hover { border-color: rgba(var(--green-rgb), 0.5); background: linear-gradient(rgba(var(--green-rgb), 0.05), rgba(var(--green-rgb), 0.05)), var(--panel-2); }
-      .cgx-card.snatched .cgx-title { color: var(--green); }
+      :is(.cgx-featured, .cgx-panel, .cgx-user-section) .cgx-list { gap: 0; margin-top: 0; }
+      :is(.cgx-featured, .cgx-panel, .cgx-user-section) .cgx-card {
+        padding: 12px 0; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none;
+      }
+      :is(.cgx-featured, .cgx-panel, .cgx-user-section) .cgx-card.snatched:hover { background: none; border-color: var(--line); }
+      :is(.cgx-featured, .cgx-panel, .cgx-user-section) .cgx-card.snatched .cgx-title { color: var(--green) !important; }
       .cgx-cat { width: 44px; height: 44px; border-radius: var(--radius); object-fit: cover; flex: none; }
       .cgx-card-body { flex: 1; min-width: 0; }
       .cgx-title-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-      .cgx-title { font-weight: 700; font-size: 16.5px; color: var(--text) !important; }
+      .cgx-title { font-weight: 700; font-size: var(--fs-l); color: var(--text) !important; }
       .cgx-title:hover { color: var(--accent) !important; }
-      .cgx-tag { color: var(--muted); font-size: 13px; white-space: nowrap; }
+      .cgx-tag { color: var(--muted); font-size: var(--fs-s); white-space: nowrap; }
       :is(.cgx-title, .cgx-tag) + .cgx-tag::before { content: '·'; margin-right: 8px; color: var(--muted); font-weight: 400; }
       .cgx-card .cgx-tag.format, .cgx-meta strong { color: color-mix(in srgb, var(--text) 45%, var(--muted)); font-weight: 500; }
-      .cgx-sub { color: var(--muted); font-size: 13px; font-style: italic; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .cgx-sub { color: var(--muted); font-size: var(--fs-s); font-style: italic; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .cgx-meta .date { color: var(--faint); }
-      .cgx-meta { display: flex; gap: 14px; color: var(--muted); font-size: 13px; margin-top: 4px; flex-wrap: wrap; }
+      .cgx-meta { display: flex; gap: 14px; color: var(--muted); font-size: var(--fs-s); margin-top: 4px; flex-wrap: wrap; }
 
       .cgx-card-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: none; }
       .cgx-stats {
         display: flex; justify-content: flex-end; gap: 12px;
-        font-size: 13px; font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums;
+        font-size: var(--fs-s); font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums;
       }
       .cgx-stats i { margin-right: 5px; font-size: 10px; font-style: normal; }
       .cgx-seed { color: var(--green); }
@@ -8237,29 +8498,29 @@
       .cgx-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
       .cgx-action .cgx-icon { display: flex; }
       .cgx-action .cgx-icon svg { width: 17px; height: 17px; }
-      .cgx-action.imdb { font-size: 12px; font-weight: 700; }
+      .cgx-action.imdb { font-size: var(--fs-s); font-weight: 700; }
       .cgx-action.bmark.on { color: var(--accent) !important; }
       .cgx-action.bmark.on svg { fill: currentColor; }
       .cgx-action.download { margin-left: 6px; background: rgba(var(--accent-rgb), 0.14); color: var(--accent) !important; }
       .cgx-action.download:hover { background: var(--accent); color: var(--on-accent) !important; }
-      .cgx-btn.icon { width: 34px; height: 34px; padding: 0; font-size: 13px; }
+      .cgx-btn.icon { width: 34px; height: 34px; padding: 0; font-size: var(--fs-m); }
       .lb-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
       .lb-dot.g, .lb-dot.b { margin-left: -3px; }
       .lb-dot.o { background: #ff8000; }
       .lb-dot.g { background: #00e054; }
       .lb-dot.b { background: #40bcf4; }
 
-      .cgx-badge { font-size: 11.5px; border-radius: var(--radius); padding: 1px 7px; font-weight: 700; white-space: nowrap; }
+      .cgx-badge { font-size: var(--fs-s); border-radius: var(--radius); padding: 1px 7px; font-weight: 700; white-space: nowrap; }
       .cgx-badge.new { background: var(--green); color: var(--on-accent); }
-      .cgx-badge.dupes { padding: 0; font-size: 13px; font-weight: 500; color: var(--muted) !important; }
+      .cgx-badge.dupes { padding: 0; font-size: var(--fs-s); font-weight: 500; color: var(--muted) !important; }
       .cgx-badge.dupes.many { color: var(--green) !important; }
       .cgx-badge.dupes:hover { text-decoration: underline; }
-      .cgx-imdb-title { color: var(--green); font-size: 13.5px; margin-top: 1px; }
+      .cgx-imdb-title { color: var(--green); font-size: var(--fs-m); margin-top: 1px; }
 
       .cgx-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 26px 0; justify-content: center; }
       .cgx-page {
         background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius);
-        padding: 6px 12px; font-size: 13px; color: var(--muted) !important;
+        padding: 6px 12px; font-size: var(--fs-m); color: var(--muted) !important;
       }
       .cgx-page:hover { color: var(--text) !important; border-color: var(--accent); }
       span.cgx-page.active {
