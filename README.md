@@ -2,21 +2,27 @@
 
 A modern, dark frontend for [cinemageddon.net](https://cinemageddon.net), delivered as a single
 Tampermonkey userscript. It parses the legacy 2004-era server HTML on the fly and re-renders
-each page client-side — no server access, no API, nothing to install beyond the script.
+each page client-side, with no server access, no API, nothing to install beyond the script.
 
 ![Browse page](screenshots/browse.jpg)
 
 ![Torrent details](screenshots/details.jpg)
 
+![Homepage with news and poll](screenshots/home.jpg)
+
+![Settings window](screenshots/settings.jpg)
+
 ## Features
 
-- Two colour schemes — **Warm** (brown dark) and **Cold** (neutral graphite) — switchable from the top bar
-- Settings window, opened from the gear in the top bar or the Tampermonkey menu —
+- Two colour schemes, **Warm** (brown dark) and **Cold** (neutral graphite), switchable in the settings window
+- Settings window, opened from the gear in the top bar or the Tampermonkey menu;
   anything marked ⚙ below can be turned on/off there
-- Sticky top bar (ratio, buffer, credits, PMs) and a scrollable sidebar that keeps the current page in view
+- Floating top bar (ratio, buffer, credits, PMs) that hides as you scroll down and returns as you scroll up
+- Sidebar with sections that open and close, and stay how you left them
+- Breadcrumbs on torrent pages that lead back to the search, filter or page you came from
 - Browse as rich cards: covers, tags, seeder/leecher/snatch counts, featured shelf, sort chips,
   and optional IMDB titles under each card title ⚙
-- Torrent details hero card with poster zoom, director/cast (fetched from IMDB), a one-click **IMDB** button plus **Letterboxd / Stremio / DMM** buttons ⚙, and an inline comment box
+- Torrent details hero card with poster zoom, director/cast (fetched from IMDB), a one-click **IMDB** button plus **Letterboxd / YouTube / Stremio / DMM** buttons ⚙, and an inline comment box
 - Forums, PMs, and comments restyled with proper post cards, quote/edit buttons, and BBCode rendering (including working `[hide]` spoilers)
 - Every post box gets the same editor: BBCode toolbar, smilie picker, this site's own BBCodes (read live from `tags.php`), and an expandable live preview
 - Collapsible panels remember whether you left them open
@@ -24,20 +30,21 @@ each page client-side — no server access, no API, nothing to install beyond th
 - User profiles as info-tile cards with country flag, action buttons, collapsible cigar shelves, and full-width BBCode Info section
 - Friends/blocks as user cards, top-ten medals, site stats with clean bar charts, COCKS pages, helpdesk, site log, and ~45 routes in total
 - imgur images un-blocked for UK ISPs via the [imgup.uk](https://imgup.uk) relay ⚙
+- Pixhost images un-blocked in the UK via DuckDuckGo's image proxy ⚙
 - External links open in new tabs; poster/screenshot images get a click-to-zoom modal
 - Fails safe: if a page's markup can't be parsed (or isn't covered), the original legacy page is shown untouched
 
 ## Installation
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) for your browser.
-2. **Chrome / Edge only:** userscripts require the browser's developer mode —
-   go to `chrome://extensions`, and toggle **Developer mode** on (top right).
+2. **Chrome / Edge only:** userscripts require the browser's developer mode.
+   Go to `chrome://extensions`, and toggle **Developer mode** on (top right).
    Tampermonkey shows a banner walking you through this if it's off.
 3. Click to install the script:
 
    **[Install Cinemageddon Redux](https://raw.githubusercontent.com/maxh0p/cinemageddon-redux/main/cg-redux.user.js)**
 
-   Tampermonkey will open its install screen — confirm, then reload cinemageddon.net.
+   Tampermonkey will open its install screen. Confirm, then reload cinemageddon.net.
 
 Updates are picked up automatically through Tampermonkey's update checks
 (`@updateURL` points at this repository). To update sooner, open the settings
@@ -46,13 +53,13 @@ an **Install** button that opens Tampermonkey's update screen.
 
 ### Recommended Tampermonkey settings
 
-- **Early injection** — modern (MV3) Tampermonkey injects scripts late by default,
+- **Early injection**: modern (MV3) Tampermonkey injects scripts late by default,
   which can let the legacy UI flash before the script's dark cloak lands. Fix:
   Tampermonkey Dashboard → Settings → set *Config mode* to **Advanced** →
   section *Security* → set **Content Script API** to **UserScripts API Dynamic**.
   (This replaces the old MV2-era "Inject Mode: Instant" setting.)
 
-No other settings are needed — the script's cross-origin requests (IMDB cast/crew,
+No other settings are needed. The script's cross-origin requests (IMDB cast/crew,
 Letterboxd links) are declared via `@connect` and work out of the box.
 
 ### Recommended Stylus addition
@@ -72,11 +79,11 @@ injects, e.g. on cold browser starts), add the companion cloak style:
 
 The style hides the page until the userscript signals it has rendered
 (a `data-cgx-ready` attribute on `<html>`), and **fails open**: if the userscript
-never runs — Tampermonkey disabled, script updating, whatever — the page reveals
+never runs (Tampermonkey disabled, script updating, whatever), the page reveals
 itself after 3 seconds. Safe to leave enabled permanently.
 
-The cloak's canvas colour is fixed to the Warm scheme's background — a static
-style can't read the userscript's stored choice — but both schemes are dark, so
+The cloak's canvas colour is fixed to the Warm scheme's background (a static
+style can't read the userscript's stored choice), but both schemes are dark, so
 the difference is imperceptible.
 
 ## Page coverage
@@ -98,6 +105,9 @@ covered page falls back to the legacy page rather than a broken one.
 - `i.imgur.com` images are rewritten to the `imgup.uk` relay (imgur is blocked by
   several UK ISPs). The relay states a limit of ~30 requests/hour/IP.
   Can be turned off in the settings window if your ISP doesn't block imgur.
+- Pixhost images load directly first. If Pixhost returns its "unavailable in the United
+  Kingdom" image, that image's address is sent to DuckDuckGo's image proxy instead.
+  Can be turned off in the settings window.
 - Nothing else leaves your browser; there is no analytics or telemetry of any kind.
 
 ## Development
@@ -128,12 +138,29 @@ One-time setup:
 
 With that, Tampermonkey re-reads the `@require`'d file from disk on every page load.
 Disable the real script while the dev loader is active, and keep the stub's
-`@grant`/`@connect` lines a superset of the main script's — its code runs under the
+`@grant`/`@connect` lines a superset of the main script's, as its code runs under the
 stub's grants.
 
 Syntax check before reloading: `node --check cg-redux.user.js`.
 
 ## Changelog
+
+### 1.1.0
+
+- New layout: floating top bar beside the sidebar, wider content, even gaps
+- Top bar hides when you scroll down and comes back when you scroll up
+- Sidebar sections and homepage news items open and close from their titles
+- Breadcrumbs on torrent pages and filtered Browse pages
+- Flatter styling across the site, with fewer boxes, pills and text sizes
+- Torrent cards have the buttons in one row with the peer counts below
+- Mediainfo uses the same rows as Torrent info, with the full report below
+- YouTube button that searches for the film name and year
+- Pixhost images load in the UK
+- Colour scheme picker moved into the settings window
+- Poll vote form restyled
+- Upload page shows the announce URL with a copy button
+- BBCode preview shows site codes such as `[torrent=]` and `[user=]`
+- Short torrent descriptions are no longer squashed to the left
 
 ### 1.0.7
 

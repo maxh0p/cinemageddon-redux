@@ -9,7 +9,7 @@
 @-moz-document domain("cinemageddon.net") {
   /* The userscript stamps data-cgx-ready on <html> once it has rendered
      (or decided to leave a page as legacy). Until then: dark canvas,
-     hidden body. The animation is the fail-safe — if Tampermonkey never
+     hidden body. The animation is the fail-safe: if Tampermonkey never
      runs at all, the body reveals itself after 3 seconds. */
   /* Matches the default (Warm) scheme's background. A static style can't
      read the userscript's stored scheme, but both schemes are dark so the
