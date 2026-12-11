@@ -185,6 +185,21 @@
       '<path d="M7 1h10v2H7z M8 3h8v10H8z M8 13h8v2c0 3-2 6-4 7.5C10 21 8 18 8 15z"/></svg>'
   );
 
+  const roundel = (ink) =>
+    svgUrl(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 112 112">' +
+        xerox('x', { freq: 0.35, scale: 5, speckle: 0.12, keep: 3.0 }) +
+        `<g filter="url(#x)" fill="none" stroke="${ink}" stroke-width="9" stroke-linejoin="miter">` +
+        '<circle cx="50" cy="50" r="44"/><path d="M50 94L24.1 14.4L91.85 63.6H8.15L75.9 14.4Z"/></g></svg>'
+    );
+  const ROUNDEL_NEW = roundel(BLOOD);
+  const ROUNDEL_READ = roundel('#6b645d');
+  const PADLOCK = svgUrl(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' +
+      `<path fill="none" stroke="${BONE}" stroke-width="3" d="M7.5 11V7.5a4.5 4.5 0 0 1 9 0V11"/>` +
+      `<rect x="4" y="11" width="16" height="11" fill="${BONE}" stroke="${TILE}" stroke-width="1.5"/></svg>`
+  );
+
   const torn = (d) => svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 10" preserveAspectRatio="none"><path d="${d}"/></svg>`);
   const TORN_TOP = torn('M0 6.3 5.4 0.6 8.6 3.1 14.2 5.2 17.3 4.5 23.5 1.6 26.9 7.6 32.9 2.5 38.7 2.4 41.9 1.5 47.7 4.5 51.5 3.7 54.1 2.4 61 5.4 66.8 6.2 71 2.9 75.6 4.7 80.6 2.4 85.1 3.1 88.1 2 93.3 1.2 98.9 0.1 101.6 2.5 106.8 4.4 113.2 2.4 116.2 1.1 121.8 8.3 126.8 3 131.9 5.6 135.7 3.9 139.1 6.3 141.7 2 146.9 5.3 149.1 3.9 151.6 8.5 154.2 3.4 160 6.3V10H0Z');
   const TORN_BOTTOM = torn('M0 3.9 6.2 5.1 9.9 8.3 12.5 3.1 16.2 8 21.2 6.6 25.5 4.5 29.5 5.4 32.5 3.6 37.1 4.4 43 6.8 48.8 6 52.8 6.9 55.3 8.1 58 3.9 60.3 4.4 65.6 8 70.9 7.6 76.4 9.2 83.2 3.4 90.1 8 96.6 2.6 103.2 9.6 108.8 3.7 110.9 7.7 117.6 1.6 120.5 3.1 122.6 5 125.2 2.7 127.4 7.6 130.4 7.6 133.6 7.7 139.4 7.1 144.3 6.3 150.2 3.8 153.7 7.9 160 3.9V0H0Z');
@@ -286,6 +301,16 @@
         background: currentColor; -webkit-mask: ${CARTRIDGE} center / contain no-repeat; mask: ${CARTRIDGE} center / contain no-repeat;
       }
 
+      .cgx-newmark { width: 22px; height: 22px; background: ${ROUNDEL_READ} center / contain no-repeat; }
+      .cgx-newmark.on { background-image: ${ROUNDEL_NEW}; }
+      .cgx-newmark img { opacity: 0; }
+      .cgx-newmark:has(img[src$="/locked.png"], img[src$="/lockednew.png"]) {
+        background: ${PADLOCK} right -2px bottom -2px / 11px no-repeat, ${ROUNDEL_READ} center / contain no-repeat;
+      }
+      .cgx-newmark.on:has(img[src$="/lockednew.png"]) {
+        background: ${PADLOCK} right -2px bottom -2px / 11px no-repeat, ${ROUNDEL_NEW} center / contain no-repeat;
+      }
+      a.cgx-newmark.on:hover { filter: brightness(1.3); }
       .cgx-cat-svg { outline: 1px solid var(--line-strong); outline-offset: -1px; }
       .cgx-card:hover, .cgx-panel:hover { border-color: rgba(var(--accent-rgb), 0.4); }
   `;
