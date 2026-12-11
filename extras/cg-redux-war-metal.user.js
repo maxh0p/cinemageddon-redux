@@ -126,8 +126,13 @@
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 22">' +
       '<defs><linearGradient id="m" x2="0" y2="1"><stop offset="0" stop-color="#2b2b2b"/><stop offset=".3" stop-color="#e2e2e2"/><stop offset=".55" stop-color="#8d8d8d"/><stop offset="1" stop-color="#1e1e1e"/></linearGradient>' +
       '<linearGradient id="h" x2="0" y2="1"><stop offset="0" stop-color="#1c1c1c"/><stop offset=".32" stop-color="#bdbdbd"/><stop offset=".6" stop-color="#5e5e5e"/><stop offset="1" stop-color="#121212"/></linearGradient>' +
-      '<filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="5" result="n"/>' +
-      '<feDisplacementMap in="SourceGraphic" in2="n" scale="0.9" xChannelSelector="R" yChannelSelector="G"/></filter></defs>' +
+      '<filter id="g" x="-4%" y="-20%" width="108%" height="140%">' +
+      '<feComponentTransfer result="p"><feFuncR type="discrete" tableValues="0.04 0.5 0.95"/><feFuncG type="discrete" tableValues="0.04 0.5 0.95"/><feFuncB type="discrete" tableValues="0.04 0.5 0.95"/></feComponentTransfer>' +
+      '<feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="8" result="n"/>' +
+      '<feDisplacementMap in="p" in2="n" scale="1.4" xChannelSelector="R" yChannelSelector="G" result="d"/>' +
+      '<feTurbulence type="fractalNoise" baseFrequency="0.45" numOctaves="1" seed="21" result="s"/>' +
+      '<feColorMatrix in="s" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4 0 0 0 3.3" result="holes"/>' +
+      '<feComposite in="d" in2="holes" operator="in"/></filter></defs>' +
       '<g filter="url(#g)"><rect x="1.5" y="2.5" width="3.4" height="17" fill="url(#m)"/><rect x="4.9" y="4.6" width="2.4" height="12.8" fill="#2a2a2a"/>' +
       '<rect x="7.3" y="3.4" width="55" height="15.2" fill="url(#m)"/><path d="M62.3 3.4L70 6v10l-7.7 2.6z" fill="url(#m)"/>' +
       '<rect x="70" y="6" width="6.5" height="10" fill="url(#m)"/>' +
@@ -233,7 +238,7 @@
         background: ${WIRE_STRIP} repeat-x 0 0 / auto 20px, ${WIRE_DRIPS} repeat-x 0 9px / 320px 30px;
       }
       .cgx-side-title + .cgx-side-section, .cgx-side-section + .cgx-side-section {
-        border-top: 0; padding-top: 34px; background: ${ROUND} 50% 4px / 96px 21px no-repeat;
+        border-top: 0; padding-top: 34px; background: ${ROUND} 10px 4px / 96px 21px no-repeat;
       }
 
       .cgx-featured {
