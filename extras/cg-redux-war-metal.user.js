@@ -234,13 +234,11 @@
           ${BG_IMAGE ? `url("${BG_IMAGE}") 50% 55% / auto 80vh no-repeat,` : ''}
           var(--bg);
       }
-      :is(.cgx-panel, .cgx-hero, .cgx-card, .cgx-post, .cgx-user-section, .cgx-topbar, .cgx-sidebar) { background-color: ${PANEL_SEE_THROUGH}; }
+      :is(.cgx-panel, .cgx-hero, .cgx-card, .cgx-post, .cgx-user-section) { background-color: ${PANEL_SEE_THROUGH}; }
       :is(.cgx-panel, .cgx-hero, .cgx-card, .cgx-post, .cgx-user-section, .cgx-featured) { transition: background-color 0.3s ease, border-color 0.3s ease; }
-      .cgx-topbar { transition: transform 0.22s ease, background-color 0.3s ease; }
-      .cgx-sidebar { transition: margin-left 0.22s ease, opacity 0.22s ease, background-color 0.3s ease; }
-      :is(.cgx-panel, .cgx-hero, .cgx-post, .cgx-user-section, .cgx-topbar, .cgx-sidebar, .cgx-featured):hover { background-color: var(--panel); }
+      :is(.cgx-panel, .cgx-hero, .cgx-post, .cgx-user-section, .cgx-featured):hover { background-color: var(--panel); }
       @media (prefers-reduced-motion: reduce) {
-        :is(.cgx-panel, .cgx-hero, .cgx-card, .cgx-post, .cgx-user-section, .cgx-featured, .cgx-topbar, .cgx-sidebar) { transition: none; }
+        :is(.cgx-panel, .cgx-hero, .cgx-card, .cgx-post, .cgx-user-section, .cgx-featured) { transition: none; }
       }
       .cgx-theme-layer .grain { position: absolute; inset: 0; background: ${NOISE}; opacity: 0.06; }
       .cgx-theme-layer .wire { position: absolute; right: -30px; bottom: -40px; width: 320px; transform: scaleX(-1); opacity: 0.5; }
