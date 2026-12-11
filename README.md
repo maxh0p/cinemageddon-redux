@@ -90,13 +90,16 @@ the difference is imperceptible.
 
 A separate add-on script adds a **War Metal** colour scheme: blood red on black,
 an inverted pentagram in place of the trefoil, photocopied category icons and
-posters, a blackletter wordmark, stencil headings, typewriter metadata, ammo
-belt dividers, bullet holes and barbed wire. The barbed wire is a public domain
+posters, a blackletter wordmark, stencil headings, typewriter metadata, rifle
+round dividers, bullet holes, blood and barbed wire. The barbed wire is a public domain
 trace from [Openclipart](https://openclipart.org/detail/1179/barbed-wire).
 
 **[Install War Metal theme](https://raw.githubusercontent.com/maxh0p/cinemageddon-redux/main/extras/cg-redux-war-metal.user.js)**
 
-Then pick it under Settings > Colour scheme. The add-on stores the theme in
+Then pick it under Settings > Colour scheme. For a background picture, use
+**War Metal: set background image** in the Tampermonkey menu and paste an
+`https://` image URL; it shows black and white behind see-through panels and
+stays in your browser. The add-on stores the theme in
 `localStorage` (`cgx:theme-ext`) for the main script to read, so after installing
 it, reload once before it appears. Put it above Cinemageddon Redux in
 Tampermonkey's list so updates to the theme apply on the next load. The theme

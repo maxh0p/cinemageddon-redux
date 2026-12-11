@@ -2,7 +2,7 @@
 // @name         Cinemageddon Redux: War Metal theme
 // @namespace    cg-redux
 // @description  Adds a War Metal colour scheme to Cinemageddon Redux: blood red on black, inverted pentagram, barbed wire, photocopied everything
-// @version      0.2.0
+// @version      0.3.0
 // @author       maxh0p
 // @license      MIT
 // @homepageURL  https://github.com/maxh0p/cinemageddon-redux
@@ -10,7 +10,7 @@
 // @updateURL    https://raw.githubusercontent.com/maxh0p/cinemageddon-redux/main/extras/cg-redux-war-metal.user.js
 // @match        https://cinemageddon.net/*
 // @run-at       document-start
-// @grant        none
+// @grant        GM_registerMenuCommand
 // ==/UserScript==
 
 (function () {
@@ -122,15 +122,34 @@
       `<g transform="rotate(40.8) translate(-123.97,-136.95)"><path clip-path="url(#c)" fill="${STEEL}" d="${WIRE_D}"/></g></svg>`
   );
 
-  const AMMO = svgUrl(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 24">' +
-      '<defs><linearGradient id="b"><stop offset="0" stop-color="#7a5a22"/><stop offset=".45" stop-color="#d9b65e"/><stop offset="1" stop-color="#6b4d1c"/></linearGradient>' +
-      '<linearGradient id="t"><stop offset="0" stop-color="#7c3a1f"/><stop offset=".45" stop-color="#d98a5a"/><stop offset="1" stop-color="#6a2f18"/></linearGradient></defs>' +
-      '<path fill="url(#t)" d="M2.6 9C2.6 5.2 3.9 2.6 5 1.4 6.1 2.6 7.4 5.2 7.4 9z"/>' +
-      '<rect x="2.3" y="9" width="5.4" height="12.4" fill="url(#b)"/><rect x="1.9" y="21.2" width="6.2" height="1.6" fill="#5e4418"/>' +
-      '<rect x="0" y="12.5" width="10" height="4.2" fill="#24201e"/><rect x="0" y="12.5" width="10" height=".7" fill="#3d3633"/>' +
-      '<circle cx="5" cy="14.6" r=".7" fill="#4a423d"/></svg>'
+  const ROUND = svgUrl(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 22">' +
+      '<defs><linearGradient id="m" x2="0" y2="1"><stop offset="0" stop-color="#2b2b2b"/><stop offset=".3" stop-color="#e2e2e2"/><stop offset=".55" stop-color="#8d8d8d"/><stop offset="1" stop-color="#1e1e1e"/></linearGradient>' +
+      '<linearGradient id="h" x2="0" y2="1"><stop offset="0" stop-color="#1c1c1c"/><stop offset=".32" stop-color="#bdbdbd"/><stop offset=".6" stop-color="#5e5e5e"/><stop offset="1" stop-color="#121212"/></linearGradient>' +
+      '<filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="5" result="n"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="n" scale="0.9" xChannelSelector="R" yChannelSelector="G"/></filter></defs>' +
+      '<g filter="url(#g)"><rect x="1.5" y="2.5" width="3.4" height="17" fill="url(#m)"/><rect x="4.9" y="4.6" width="2.4" height="12.8" fill="#2a2a2a"/>' +
+      '<rect x="7.3" y="3.4" width="55" height="15.2" fill="url(#m)"/><path d="M62.3 3.4L70 6v10l-7.7 2.6z" fill="url(#m)"/>' +
+      '<rect x="70" y="6" width="6.5" height="10" fill="url(#m)"/>' +
+      '<path d="M76.5 6.2H80c9.5 0 15.5 2.6 19 4.8-3.5 2.2-9.5 4.8-19 4.8h-3.5z" fill="url(#h)"/>' +
+      '<path d="M80.5 6.4v9.2" stroke="#111" stroke-width=".7"/></g></svg>'
   );
+
+  const DRIP_SHAPES = (drips) =>
+    drips
+      .map(([x, len, w]) => {
+        const top = Math.min(9, len);
+        return `M${x - w * 1.5} 0Q${x - w / 2} 3 ${x - w / 2} ${top}V${len}a${w * 0.8} ${w * 0.8} 0 1 0 ${w} 0V${top}Q${x + w / 2} 3 ${x + w * 1.5} 0z`;
+      })
+      .join('');
+  const drips = (width, height, list) =>
+    svgUrl(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">` +
+        '<defs><linearGradient id="d" x2="0" y2="1"><stop offset="0" stop-color="#4a0205"/><stop offset=".5" stop-color="#9c0f16"/><stop offset="1" stop-color="#c8161f"/></linearGradient></defs>' +
+        `<path fill="url(#d)" d="${DRIP_SHAPES(list)}"/></svg>`
+    );
+  const WIRE_DRIPS = drips(320, 30, [[44, 15, 4], [58, 8, 3], [173, 21, 4.6], [262, 11, 3.4]]);
+  const HOLE_DRIP = drips(40, 20, [[21, 14, 3.8], [16, 8, 2.8]]);
 
   const HOLE = svgUrl(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">' +
@@ -155,15 +174,17 @@
       '<feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -0.55"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>'
   );
 
-  const MOTTLE = svgUrl(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640"><filter id="m" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.006" numOctaves="4" seed="9" stitchTiles="stitch"/>' +
-      '<feColorMatrix values="0 0 0 0 .86 0 0 0 0 .82 0 0 0 0 .77 .5 0 0 0 -.2"/></filter><rect width="100%" height="100%" filter="url(#m)"/></svg>'
-  );
-
-  const STREAKS = svgUrl(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 700" preserveAspectRatio="none"><filter id="s" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.35 0.002" numOctaves="2" seed="2" stitchTiles="stitch"/>' +
-      '<feColorMatrix values="0 0 0 0 .9 0 0 0 0 .9 0 0 0 0 .9 0.9 0 0 0 -.6"/></filter><rect width="100%" height="100%" filter="url(#s)"/></svg>'
-  );
+  const BG_KEY = 'cgxwm:background';
+  const readBackground = () => {
+    try {
+      const v = localStorage.getItem(BG_KEY) || '';
+      return /^(https:\/\/|data:image\/)/.test(v) ? v.replace(/["\\\n]/g, encodeURIComponent) : '';
+    } catch {
+      return '';
+    }
+  };
+  const BG_IMAGE = readBackground();
+  const PANEL_SEE_THROUGH = BG_IMAGE ? 'rgba(22, 20, 20, 0.82)' : 'var(--panel)';
 
   const STENCIL = "'Stardos Stencil', Impact, sans-serif";
   const TYPEWRITER = "'Special Elite', 'Courier New', monospace";
@@ -171,13 +192,14 @@
 
   const CSS = `
       #cg-redux-root::before {
-        filter: none;
+        filter: ${BG_IMAGE ? 'grayscale(1) contrast(1.3) brightness(0.45)' : 'none'};
         background:
-          radial-gradient(ellipse at 50% 35%, transparent 50%, rgba(0, 0, 0, 0.6) 100%),
-          ${STREAKS} 0 0 / 900px 100% repeat-x,
-          ${MOTTLE} 0 0 / 640px 640px,
+          radial-gradient(ellipse at 50% 40%, transparent 45%, rgba(0, 0, 0, 0.75) 100%),
+          radial-gradient(circle, rgba(0, 0, 0, 0.55) 0.9px, transparent 1.5px) 0 0 / 4px 4px,
+          ${BG_IMAGE ? `url("${BG_IMAGE}") 50% 45% / auto min(96vh, 1100px) no-repeat,` : ''}
           var(--bg);
       }
+      :is(.cgx-panel, .cgx-hero, .cgx-card, .cgx-post, .cgx-user-section, .cgx-topbar, .cgx-sidebar) { background-color: ${PANEL_SEE_THROUGH}; }
       .cgx-theme-layer .grain { position: absolute; inset: 0; background: ${NOISE}; opacity: 0.06; }
       .cgx-theme-layer .wire { position: absolute; right: -30px; bottom: -40px; width: 320px; transform: scaleX(-1); opacity: 0.5; }
 
@@ -207,15 +229,18 @@
 
       .cgx-topbar::after {
         content: ''; position: absolute; left: 6px; right: 6px; bottom: -11px; height: 20px; pointer-events: none;
-        background: ${WIRE_STRIP} repeat-x 0 50% / auto 20px;
+        height: 44px; bottom: -35px;
+        background: ${WIRE_STRIP} repeat-x 0 0 / auto 20px, ${WIRE_DRIPS} repeat-x 0 9px / 320px 30px;
       }
       .cgx-side-title + .cgx-side-section, .cgx-side-section + .cgx-side-section {
-        border-top: 0; padding-top: 30px; background: ${AMMO} repeat-x 0 0 / 9px 21px;
+        border-top: 0; padding-top: 34px; background: ${ROUND} 50% 4px / 96px 21px no-repeat;
       }
 
       .cgx-featured {
         border: 0; box-shadow: none; padding-top: 22px; padding-bottom: 22px;
-        background: ${HOLE} right 10px top 4px / 50px no-repeat, ${HOLE} right 62px top 20px / 34px no-repeat, var(--panel);
+        background:
+          ${HOLE} right 10px top 4px / 50px no-repeat, ${HOLE_DRIP} right 16px top 30px / 40px 20px no-repeat,
+          ${HOLE} right 62px top 20px / 34px no-repeat, ${PANEL_SEE_THROUGH};
         -webkit-mask: ${TORN_TOP} 0 0 / 160px 10px repeat-x, linear-gradient(#000 0 0) 0 50% / 100% calc(100% - 18px) no-repeat, ${TORN_BOTTOM} 0 100% / 160px 10px repeat-x;
         mask: ${TORN_TOP} 0 0 / 160px 10px repeat-x, linear-gradient(#000 0 0) 0 50% / 100% calc(100% - 18px) no-repeat, ${TORN_BOTTOM} 0 100% / 160px 10px repeat-x;
       }
@@ -277,4 +302,14 @@
   try {
     localStorage.setItem('cgx:theme-ext', JSON.stringify(THEME));
   } catch {}
+
+  if (typeof GM_registerMenuCommand === 'function') {
+    GM_registerMenuCommand('War Metal: set background image', () => {
+      const url = prompt('Background image URL (https:// or data:image/...). Leave empty to remove.', localStorage.getItem(BG_KEY) || '');
+      if (url === null) return;
+      if (url.trim()) localStorage.setItem(BG_KEY, url.trim());
+      else localStorage.removeItem(BG_KEY);
+      location.reload();
+    });
+  }
 })();
