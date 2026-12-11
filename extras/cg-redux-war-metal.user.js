@@ -219,7 +219,7 @@
     }
   };
   const BG_IMAGE = readBackground();
-  const PANEL_SEE_THROUGH = BG_IMAGE ? 'rgba(22, 20, 20, 0.7)' : 'var(--panel)';
+  const PANEL_SEE_THROUGH = BG_IMAGE ? 'rgba(14, 12, 12, 0.8)' : 'var(--panel)';
 
   const STENCIL = "'Stardos Stencil', Impact, sans-serif";
   const TYPEWRITER = "'Special Elite', 'Courier New', monospace";
