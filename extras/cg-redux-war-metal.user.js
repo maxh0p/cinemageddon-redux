@@ -239,7 +239,7 @@
       .cgx-theme-layer .wire { position: absolute; right: -30px; bottom: -40px; width: 320px; transform: scaleX(-1); opacity: 0.5; }
 
       .cgx-brand {
-        font-family: ${BLACKLETTER}; font-weight: 400; text-transform: uppercase; letter-spacing: 1px; font-size: 25px; line-height: 1;
+        font-family: ${BLACKLETTER}; font-weight: 400; text-transform: uppercase; letter-spacing: 4px; font-size: 25px; line-height: 1;
         text-shadow: -1.2px 0.8px 0 rgba(var(--accent-rgb), 0.55); filter: url(#cgxwm-ink);
       }
       .cgx-brand span { text-shadow: 1.2px -0.6px 0 rgba(228, 223, 211, 0.22); }
