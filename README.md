@@ -86,6 +86,22 @@ The cloak's canvas colour is fixed to the Warm scheme's background (a static
 style can't read the userscript's stored choice), but both schemes are dark, so
 the difference is imperceptible.
 
+### Optional War Metal theme
+
+A separate add-on script adds a **War Metal** colour scheme: blood red on black,
+an inverted pentagram in place of the trefoil, photocopied category icons and
+posters, a blackletter wordmark, stencil headings, typewriter metadata, ammo
+belt dividers, bullet holes and barbed wire. The barbed wire is a public domain
+trace from [Openclipart](https://openclipart.org/detail/1179/barbed-wire).
+
+**[Install War Metal theme](https://raw.githubusercontent.com/maxh0p/cinemageddon-redux/main/extras/cg-redux-war-metal.user.js)**
+
+Then pick it under Settings > Colour scheme. The add-on stores the theme in
+`localStorage` (`cgx:theme-ext`) for the main script to read, so after installing
+it, reload once before it appears. Put it above Cinemageddon Redux in
+Tampermonkey's list so updates to the theme apply on the next load. The theme
+loads its fonts (Pirata One, Stardos Stencil, Special Elite) from Google Fonts.
+
 ## Page coverage
 
 Reworked: home/news, browse, torrent details, upload, requests, credits, featurama,
@@ -108,6 +124,7 @@ covered page falls back to the legacy page rather than a broken one.
 - Pixhost images load directly first. If Pixhost returns its "unavailable in the United
   Kingdom" image, that image's address is sent to DuckDuckGo's image proxy instead.
   Can be turned off in the settings window.
+- The optional War Metal theme loads its fonts from Google Fonts.
 - Nothing else leaves your browser; there is no analytics or telemetry of any kind.
 
 ## Development
