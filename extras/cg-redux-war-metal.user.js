@@ -184,7 +184,7 @@
     }
   };
   const BG_IMAGE = readBackground();
-  const PANEL_SEE_THROUGH = BG_IMAGE ? 'rgba(22, 20, 20, 0.82)' : 'var(--panel)';
+  const PANEL_SEE_THROUGH = BG_IMAGE ? 'rgba(22, 20, 20, 0.7)' : 'var(--panel)';
 
   const STENCIL = "'Stardos Stencil', Impact, sans-serif";
   const TYPEWRITER = "'Special Elite', 'Courier New', monospace";
@@ -192,11 +192,11 @@
 
   const CSS = `
       #cg-redux-root::before {
-        filter: ${BG_IMAGE ? 'grayscale(1) contrast(1.3) brightness(0.45)' : 'none'};
+        filter: ${BG_IMAGE ? 'grayscale(1) brightness(0.62)' : 'none'};
         background:
           radial-gradient(ellipse at 50% 40%, transparent 45%, rgba(0, 0, 0, 0.75) 100%),
           radial-gradient(circle, rgba(0, 0, 0, 0.55) 0.9px, transparent 1.5px) 0 0 / 4px 4px,
-          ${BG_IMAGE ? `url("${BG_IMAGE}") 50% 45% / auto min(96vh, 1100px) no-repeat,` : ''}
+          ${BG_IMAGE ? `url("${BG_IMAGE}") 50% 55% / auto 80vh no-repeat,` : ''}
           var(--bg);
       }
       :is(.cgx-panel, .cgx-hero, .cgx-card, .cgx-post, .cgx-user-section, .cgx-topbar, .cgx-sidebar) { background-color: ${PANEL_SEE_THROUGH}; }
