@@ -200,6 +200,13 @@
       `<rect x="4" y="11" width="16" height="11" fill="${BONE}" stroke="${TILE}" stroke-width="1.5"/></svg>`
   );
 
+  const CROSSHAIR = svgUrl(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">' +
+      '<g fill="none" stroke="#000" stroke-width="4" stroke-linecap="square"><circle cx="16" cy="16" r="9"/><path d="M16 2v8M16 22v8M2 16h8M22 16h8"/></g>' +
+      `<g fill="none" stroke="${BONE}" stroke-width="2" stroke-linecap="square"><circle cx="16" cy="16" r="9"/><path d="M16 2v8M16 22v8M2 16h8M22 16h8"/></g>` +
+      `<circle cx="16" cy="16" r="2" fill="${BLOOD}" stroke="#000" stroke-width="1"/></svg>`
+  );
+
   const torn = (d) => svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 10" preserveAspectRatio="none"><path d="${d}"/></svg>`);
   const TORN_TOP = torn('M0 6.3 5.4 0.6 8.6 3.1 14.2 5.2 17.3 4.5 23.5 1.6 26.9 7.6 32.9 2.5 38.7 2.4 41.9 1.5 47.7 4.5 51.5 3.7 54.1 2.4 61 5.4 66.8 6.2 71 2.9 75.6 4.7 80.6 2.4 85.1 3.1 88.1 2 93.3 1.2 98.9 0.1 101.6 2.5 106.8 4.4 113.2 2.4 116.2 1.1 121.8 8.3 126.8 3 131.9 5.6 135.7 3.9 139.1 6.3 141.7 2 146.9 5.3 149.1 3.9 151.6 8.5 154.2 3.4 160 6.3V10H0Z');
   const TORN_BOTTOM = torn('M0 3.9 6.2 5.1 9.9 8.3 12.5 3.1 16.2 8 21.2 6.6 25.5 4.5 29.5 5.4 32.5 3.6 37.1 4.4 43 6.8 48.8 6 52.8 6.9 55.3 8.1 58 3.9 60.3 4.4 65.6 8 70.9 7.6 76.4 9.2 83.2 3.4 90.1 8 96.6 2.6 103.2 9.6 108.8 3.7 110.9 7.7 117.6 1.6 120.5 3.1 122.6 5 125.2 2.7 127.4 7.6 130.4 7.6 133.6 7.7 139.4 7.1 144.3 6.3 150.2 3.8 153.7 7.9 160 3.9V0H0Z');
@@ -290,6 +297,10 @@
       }
       .cgx-posterbox:hover .cgx-hero-poster, .cgx-preview:hover img, .cgx-feat-mini:hover img { filter: none; }
       .cgx-hero-poster { cursor: crosshair; }
+      #cg-redux-root :is(a[href], button, summary, label, select, [role="button"], input:is([type="checkbox"], [type="radio"], [type="submit"], [type="button"]),
+        .cgx-theme-opt, .cgx-gear, .cgx-switch input, .cgx-sp-clear, .cgx-badge.dupes, .cgx-news-toggle, .cgx-tile-toggle, .cgx-upcheck, .cgx-side-toggle) {
+        cursor: ${CROSSHAIR} 16 16, pointer !important;
+      }
       .cgx-posterbox.loaded::after {
         content: ''; position: absolute; inset: 0; pointer-events: none;
         background:
