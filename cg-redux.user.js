@@ -158,6 +158,15 @@
   const inSeason = (t) => t.season == null || new Date().getMonth() === t.season;
   const DEFAULT_THEME = 'warm';
 
+  function loadThemeExtension() {
+    try {
+      const ext = JSON.parse(localStorage.getItem('cgx:theme-ext'));
+      if (!ext || typeof ext.key !== 'string' || THEMES[ext.key] || !ext.label || !ext.bg) return;
+      THEMES[ext.key] = { ...THEMES.cold, ...ext, season: undefined, decor: false };
+    } catch {}
+  }
+  loadThemeExtension();
+
   // Read straight from localStorage rather than store.get() - this runs at
   // document-start, before store is initialised.
   function themeName() {
@@ -612,17 +621,26 @@
     return aside;
   }
 
-  // Radiation trefoil (the mark from CG's logo) as an inline SVG; colored via
-  // currentColor so CSS decides. innerHTML because el() can't create SVG-ns nodes.
+  const TREFOIL =
+    '<g fill="currentColor">' +
+    '<circle cx="50" cy="50" r="11"/>' +
+    '<path d="M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z"/>' +
+    '<path d="M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z" transform="rotate(120 50 50)"/>' +
+    '<path d="M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z" transform="rotate(240 50 50)"/>' +
+    '</g>';
+  const brandMark = () => theme.mark || TREFOIL;
+
   function radMark(cls) {
     const wrap = el('span', { class: 'cgx-rad' + (cls ? ' ' + cls : '') });
-    wrap.innerHTML =
-      '<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor">' +
-      '<circle cx="50" cy="50" r="11"/>' +
-      '<path d="M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z"/>' +
-      '<path d="M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z" transform="rotate(120 50 50)"/>' +
-      '<path d="M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z" transform="rotate(240 50 50)"/>' +
-      '</g></svg>';
+    wrap.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${brandMark()}</svg>`;
+    return wrap;
+  }
+
+  function catIcon(src, name, cls) {
+    const svg = theme.cats?.[name];
+    if (!svg) return el('img', { class: cls, src, alt: name, title: name });
+    const wrap = el('span', { class: cls + ' cgx-cat-svg', role: 'img', 'aria-label': name, title: name });
+    wrap.innerHTML = svg;
     return wrap;
   }
 
@@ -904,6 +922,11 @@
     );
 
     if (theme.decor) root.append(spookyLayer());
+    if (theme.html) {
+      const layer = el('div', { class: 'cgx-theme-layer', 'aria-hidden': 'true' });
+      layer.innerHTML = theme.html;
+      root.append(layer);
+    }
     injectStyles();
     doc.body.appendChild(root);
     // Same settings window from the Tampermonkey menu. Optional grant: absent
@@ -1035,7 +1058,7 @@
   }
 
   function torrentCard(t, { compact = false, onCategory = null } = {}) {
-    const catImg = el('img', { class: 'cgx-cat', src: t.catIcon, alt: t.category, title: t.category });
+    const catImg = catIcon(t.catIcon, t.category, 'cgx-cat');
     return el(
       'article',
       { class: 'cgx-card' + (compact ? ' compact' : '') + (t.snatchedByUser ? ' snatched' : '') },
@@ -1992,7 +2015,7 @@
           const extra = txt(cell).replace(txt(link), '').trim();
           if (extra) td.append(el('div', { class: 'cgx-tbl-sub' }, extra.slice(0, 140)));
         } else if (img && !txt(cell)) {
-          td.append(el('img', { class: 'cgx-tbl-icon', src: img.src, alt: img.alt || img.title || '', title: img.title || '' }));
+          td.append(catIcon(img.src, img.title || img.alt || '', 'cgx-tbl-icon'));
         } else {
           td.textContent = txt(cell);
         }
@@ -2803,7 +2826,7 @@
                     el(
                       'tr',
                       {},
-                      el('td', {}, el('img', { class: 'cgx-tbl-icon', src: t.catIcon, alt: t.category, title: t.category })),
+                      el('td', {}, catIcon(t.catIcon, t.category, 'cgx-tbl-icon')),
                       el(
                         'td',
                         {},
@@ -3312,7 +3335,7 @@
                   el(
                     'tr',
                     {},
-                    el('td', {}, r.catIcon ? el('img', { class: 'cgx-tbl-icon', src: r.catIcon, alt: r.category, title: r.category }) : null),
+                    el('td', {}, r.catIcon ? catIcon(r.catIcon, r.category, 'cgx-tbl-icon') : null),
                     el('td', {}, el('a', { class: 'cgx-tbl-title', href: r.href }, r.title)),
                     el('td', {}, r.seeds),
                     el('td', {}, r.credits),
@@ -4112,7 +4135,7 @@
                       el(
                         'tr',
                         {},
-                        el('td', {}, b.catIcon ? el('img', { class: 'cgx-tbl-icon', src: b.catIcon, alt: b.cat, title: b.cat }) : null),
+                        el('td', {}, b.catIcon ? catIcon(b.catIcon, b.cat, 'cgx-tbl-icon') : null),
                         el('td', {}, el('a', { class: 'cgx-tbl-title', href: b.href }, b.title)),
                         el('td', {}, b.added),
                         el('td', {}, b.size),
@@ -7421,16 +7444,22 @@
         --hair: ${theme.hair}; --hair-strong: ${theme.hairStrong}; --wash: ${theme.wash};
         --sink: ${theme.sink}; --backdrop: ${theme.backdrop};
         --shadow: ${theme.shadow}; --shadow-lg: ${theme.shadowLg};
-        --radius: 3px;
+        --radius: ${theme.radius || '3px'};
         --fs-s: 12.5px; --fs-m: 14px; --fs-l: 17px; --fs-xl: 22px;
         --float: 12px; --content-w: 1160px; --side-w: 232px; --side-space: calc(var(--side-w) + var(--float));
         /* The same mark again, pre-tinted and spinning under its own SMIL
            clock - background images can't be animated from CSS, so the
            rotation has to live inside the SVG. Used as the placeholder behind
            every still-loading image. */
-        --spinner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='${theme.accent.replace('#', '%23')}'%3E%3CanimateTransform attributeName='transform' type='rotate' from='0 50 50' to='360 50 50' dur='1.6s' repeatCount='indefinite'/%3E%3Ccircle cx='50' cy='50' r='11'/%3E%3Cpath d='M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z'/%3E%3Cpath d='M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z' transform='rotate(120 50 50)'/%3E%3Cpath d='M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z' transform='rotate(240 50 50)'/%3E%3C/g%3E%3C/svg%3E");
+        --spinner: url("data:image/svg+xml,${encodeURIComponent(
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" color="${theme.accent}"><g>` +
+            '<animateTransform attributeName="transform" type="rotate" from="0 50 50" to="360 50 50" dur="1.6s" repeatCount="indefinite"/>' +
+            `${brandMark()}</g></svg>`
+        )}");
         /* Same trefoil as radMark(), as a mask so plain CSS can stamp it anywhere */
-        --trefoil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='black'%3E%3Ccircle cx='50' cy='50' r='11'/%3E%3Cpath d='M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z'/%3E%3Cpath d='M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z' transform='rotate(120 50 50)'/%3E%3Cpath d='M41 34.4 L27 10.2 A46 46 0 0 1 73 10.2 L59 34.4 A18 18 0 0 0 41 34.4 Z' transform='rotate(240 50 50)'/%3E%3C/g%3E%3C/svg%3E");
+        --trefoil: url("data:image/svg+xml,${encodeURIComponent(
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" color="black">${brandMark()}</svg>`
+        )}");
         position: relative; isolation: isolate; box-sizing: border-box; min-height: 100vh; padding-top: var(--float); background: var(--bg); color: var(--text);
         font: var(--fs-m)/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         zoom: 1.1; /* Max prefers the 110%-browser-zoom sizing */
@@ -8528,7 +8557,11 @@
         color: var(--on-accent) !important; font-weight: 700;
       }
       .cgx-pagedots { color: var(--muted); padding: 0 2px; }
+      .cgx-cat-svg { display: inline-block; overflow: hidden; }
+      .cgx-cat-svg svg { display: block; width: 100%; height: 100%; }
+      .cgx-theme-layer { position: fixed; inset: 0; z-index: 9; pointer-events: none; overflow: hidden; }
       ${theme.decor ? SPOOKY_CSS : ''}
+      ${theme.css || ''}
     `;
     document.head.appendChild(style);
   }
