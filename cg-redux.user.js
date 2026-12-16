@@ -977,7 +977,7 @@
 
   function armPixhostRelay(root) {
     if (!SETTINGS.pixhostRelay) return;
-    const isPixhost = (img) => /^https?:\/\/[\w.-]+\.pixhost\.to\//i.test(img.src);
+    const isPixhost = (img) => /^https?:\/\/[\w.-]+\.pixhost\.(?:to|cc)\//i.test(img.src);
     const isUkNotice = (img) => img.naturalWidth === 258 && img.naturalHeight === 126;
     const check = (img) => {
       if (img.tagName !== 'IMG' || img.dataset.cgxDirect || !isPixhost(img) || !isUkNotice(img)) return;
