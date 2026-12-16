@@ -2,7 +2,7 @@
 // @name         Cinemageddon Redux
 // @namespace    cg-redux
 // @description  Modern frontend rework for cinemageddon.net, rendered from the legacy server HTML
-// @version      1.1.0
+// @version      1.1.1
 // @author       maxh0p
 // @license      MIT
 // @icon         https://cinemageddon.net/favicon.ico
@@ -27,7 +27,7 @@
     return;
   }
 
-  const VERSION = '1.1.0';
+  const VERSION = '1.1.1';
   const SCRIPT_URL = 'https://raw.githubusercontent.com/maxh0p/cinemageddon-redux/main/cg-redux.user.js';
 
   // Pages we take over. Anything not listed renders as the legacy site.
@@ -977,7 +977,7 @@
 
   function armPixhostRelay(root) {
     if (!SETTINGS.pixhostRelay) return;
-    const isPixhost = (img) => /^https?:\/\/[\w.-]+\.pixhost\.to\//i.test(img.src);
+    const isPixhost = (img) => /^https?:\/\/[\w.-]+\.pixhost\.(?:to|cc)\//i.test(img.src);
     const isUkNotice = (img) => img.naturalWidth === 258 && img.naturalHeight === 126;
     const check = (img) => {
       if (img.tagName !== 'IMG' || img.dataset.cgxDirect || !isPixhost(img) || !isUkNotice(img)) return;

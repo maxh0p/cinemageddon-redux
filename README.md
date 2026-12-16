@@ -145,6 +145,10 @@ Syntax check before reloading: `node --check cg-redux.user.js`.
 
 ## Changelog
 
+### 1.1.1
+
+- Pixhost unblocker also covers images on pixhost.cc
+
 ### 1.1.0
 
 - New layout: floating top bar beside the sidebar, wider content, even gaps
