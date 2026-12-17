@@ -15,9 +15,9 @@ each page client-side, with no server access, no API, nothing to install beyond 
 ## Features
 
 - Two colour schemes, **Warm** (brown dark) and **Cold** (neutral graphite), switchable in the settings window
-- Settings window, opened from the gear in the top bar or the Tampermonkey menu;
+- Settings window, opened from the gear or the Tampermonkey menu;
   anything marked ⚙ below can be turned on/off there
-- Floating top bar (ratio, buffer, credits, PMs) that hides as you scroll down and returns as you scroll up
+- Account panel on the right (ratio, buffer, credits, PMs), which becomes a floating top bar in narrower windows
 - Sidebar with sections that open and close, and stay how you left them
 - Breadcrumbs on torrent pages that lead back to the search, filter or page you came from
 - Browse as rich cards: covers, tags, seeder/leecher/snatch counts, featured shelf, sort chips,
